@@ -498,6 +498,7 @@ export default function Programacion() {
                 <DetCampo label="Claro Hogar"  val={modalDet.claro_hogar} />
                 <DetCampo label="Tecnología"   val={modalDet.tecnologia} />
                 <div className="det-campo det-full"><label>Paquete Real</label><span>{modalDet.paquete || '—'}</span></div>
+                <div className="det-campo det-full"><label>Tipo de oferta</label><span>{modalDet.tipo_oferta || '—'}</span></div>
                 <DetCampo label="Full Claro"   val={modalDet.full_claro} />
                 <DetCampo label="Decos"        val={modalDet.cant_decos} />
                 <DetCampo label="Mesh"         val={modalDet.cant_mesh} />

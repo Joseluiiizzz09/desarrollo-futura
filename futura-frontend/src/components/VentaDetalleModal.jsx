@@ -87,6 +87,7 @@ export default function VentaDetalleModal({ venta, onClose }) {
           <div style={S.sec}>Servicio contratado</div>
           <div style={S.grid}>
             <Campo label="Paquete" ancho>{valor(v.paquete)}</Campo>
+            <Campo label="Tipo de oferta" ancho>{valor(v.tipo_oferta)}</Campo>
             <Campo label="Claro Hogar">{valor(v.claro_hogar)}</Campo>
             <Campo label="Tecnología">{valor(v.tecnologia)}</Campo>
             <Campo label="Full Claro">{valor(v.full_claro)}</Campo>

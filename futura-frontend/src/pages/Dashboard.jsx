@@ -10,6 +10,7 @@ import ProgramacionInfoCell from '../components/ProgramacionInfoCell'
 import CambiarAreaMenu from '../components/CambiarAreaMenu'
 import { usePaquetesPorPlan } from '../utils/paquetes'
 import { errorTelefonoReferencia } from '../utils/telefono'
+import { OFERTA_DEFECTO, ofertasPara, ofertaValida } from '../utils/ofertas'
 import '../styles/dashboard.css'
 import { ValorConAlerta } from '../utils/duplicados'
 
@@ -37,7 +38,7 @@ const NV_DEFAULT = {
   nombre:'', tipoDoc:'DNI', dni:'', email:'', tel1:'', tel2:'',
   dpto:'', prov:'', dist:'', dir:'', coord:'',
   fechaNac:'', lugarNac:'', padre:'', madre:'',
-  cuota:'', hogar:'', tipoVivienda:'', tec:'', paquete:'',
+  cuota:'', hogar:'', tipoVivienda:'', tec:'', paquete:'', tipoOferta:OFERTA_DEFECTO,
   full:'', decos:'0', mesh:'0', plano:'',
   biometria:'', biometriaTipo:'',
   estado:'VENTA', obs:'',
@@ -876,6 +877,7 @@ export default function Dashboard({ area = 'asesor' }) {
       tipoVivienda: v.predio  || '',
       tec:      v.tecnologia  || '',
       paquete:  v.paquete     || '',
+      tipoOferta: ofertaValida(v.tipo_oferta, v.predio),
       full:     v.full_claro  || '',
       biometria:     v.biometria      || '',
       biometriaTipo: v.biometria_tipo || '',
@@ -945,7 +947,7 @@ export default function Dashboard({ area = 'asesor' }) {
       ['Nombre del padre', nvForm.padre], ['Nombre de la madre', nvForm.madre],
       ['Departamento', nvForm.dpto], ['Provincia', nvForm.prov], ['Distrito', nvForm.dist],
       ['Coordenadas', nvForm.coord], ['Dirección', nvForm.dir], ['Cuota de instalación', nvForm.cuota],
-      ['Claro Hogar', nvForm.hogar], ['Tipo de vivienda', nvForm.tipoVivienda], ['Tecnología', nvForm.tec], ['Paquete Real', nvForm.paquete],
+      ['Claro Hogar', nvForm.hogar], ['Tipo de vivienda', nvForm.tipoVivienda], ['Tecnología', nvForm.tec], ['Paquete Real', nvForm.paquete], ['Tipo de oferta', nvForm.tipoOferta],
       ['Full Claro', nvForm.full], ['Plano', nvForm.plano], ['Observación', nvForm.obs],
       // Venta de Campo: ¿con biometría? y, si es Sí, el tipo
       ...(area === 'campo' ? [['¿Venta con biometría?', nvForm.biometria]] : []),
@@ -963,7 +965,7 @@ export default function Dashboard({ area = 'asesor' }) {
       fechaNac:nvForm.fechaNac, lugarNac:nvForm.lugarNac.trim(),
       padre:nvForm.padre.trim(), madre:nvForm.madre.trim(),
       cuotaInstalacion:nvForm.cuota, hogar:nvForm.hogar, predio:nvForm.tipoVivienda,
-      tec:nvForm.tec, paquete:nvForm.paquete,
+      tec:nvForm.tec, paquete:nvForm.paquete, tipoOferta:nvForm.tipoOferta,
       full:nvForm.full, cantDecos:nvForm.decos, cantMesh:nvForm.mesh,
       plano:nvForm.plano.trim(), estado: nvEditId ? nvForm.estado : 'VENTA', obs:nvForm.obs.trim(),
       ...(area === 'campo' ? {
@@ -1670,7 +1672,7 @@ export default function Dashboard({ area = 'asesor' }) {
                 </div>
                 <div className="nv-field">
                   <label className="nv-label">Tipo de vivienda</label>
-                  <select className="nv-select" value={nvForm.tipoVivienda} onChange={e => nvSet('tipoVivienda', e.target.value)}>
+                  <select className="nv-select" value={nvForm.tipoVivienda} onChange={e => { const val = e.target.value; setNvForm(p => ({ ...p, tipoVivienda:val, tipoOferta:ofertaValida(p.tipoOferta, val) })) }}>
                     <option value="">Seleccionar</option>
                     <option value="HORIZONTAL">Horizontal</option>
                     <option value="VERTICAL">Vertical</option>
@@ -1689,6 +1691,12 @@ export default function Dashboard({ area = 'asesor' }) {
                   <select className="nv-select" value={nvForm.paquete} onChange={e => nvSet('paquete', e.target.value)}>
                     <option value="">Seleccionar</option>
                     {nvPaquetes.map(p => <option key={p} value={p}>{p}</option>)}
+                  </select>
+                </div>
+                <div className="nv-field nv-full">
+                  <label className="nv-label">Tipo de oferta</label>
+                  <select className="nv-select" value={nvForm.tipoOferta} onChange={e => nvSet('tipoOferta', e.target.value)}>
+                    {ofertasPara(nvForm.tipoVivienda).map(o => <option key={o} value={o}>{o}</option>)}
                   </select>
                 </div>
                 <div className="nv-field">

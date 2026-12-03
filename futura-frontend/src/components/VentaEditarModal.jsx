@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { API, ncHeaders } from '../services/api'
+import { ofertasPara } from '../utils/ofertas'
 import '../styles/venta-assignment.css'
 
 function campo(label, children) {
@@ -32,6 +33,7 @@ export function VentaEditarModal({ venta, onClose, onSuccess }) {
     direccion:       venta?.direccion       || '',
     coordenadas:     venta?.coordenadas     || '',
     paquete:         venta?.paquete         || '',
+    tipoOferta:      venta?.tipo_oferta     || '',
     canal:           venta?.canal           || '',
     cuotaInstalacion:venta?.cuota_inst      || venta?.cuotaInstalacion || '',
     hogar:           venta?.claro_hogar     || venta?.hogar  || '',
@@ -135,6 +137,12 @@ export function VentaEditarModal({ venta, onClose, onSuccess }) {
           )}
           {campo('Paquete',
             <input style={inputStyle} value={form.paquete} onChange={e => set('paquete', e.target.value)} />
+          )}
+          {campo('Tipo de oferta',
+            <select style={inputStyle} value={form.tipoOferta} onChange={e => set('tipoOferta', e.target.value)}>
+              {!venta?.tipo_oferta && <option value="">—</option>}
+              {ofertasPara(venta?.predio).map(o => <option key={o} value={o}>{o}</option>)}
+            </select>
           )}
           {campo('Canal',
             <select style={{ ...inputStyle }} value={form.canal} onChange={e => set('canal', e.target.value)}>

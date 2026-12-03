@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { API } from '../services/api'
 import { errorTelefonoReferencia } from '../utils/telefono'
+import { OFERTA_DEFECTO, ofertasPara, ofertaValida } from '../utils/ofertas'
 import { UBIGEO, UBIGEO_CLARO } from '../services/ubigeo'
 
 // ── Formulario público de ventas WIN y CLARO (sin iniciar sesión) ───────────
@@ -26,7 +27,7 @@ const CANTIDADES = ['0', '1', '2', '3', '4', '5']
 
 const DATOS_SERVICIO = {
   cuotaInstalacion:'', hogar:'', paquete:'', predio:'', tec:'', full:'', cantDecos:'0', cantMesh:'', meshCableado:'', plano:'', obs:'', adicionales:[],
-  biometria:'', biometriaTipo:'', sot:'', regionWin:'', winTipoPlan:'', winServicio:'',
+  tipoOferta:OFERTA_DEFECTO, biometria:'', biometriaTipo:'', sot:'', regionWin:'', winTipoPlan:'', winServicio:'',
 }
 const VACIO = {
   operador:'',
@@ -759,12 +760,12 @@ export default function VentaClaro() {
     setErrorEnvio('')
     try {
       const venta = esTipoWin
-        ? { ...f, fechaNac: '', lugarNac: '', padre: '', madre: '', hogar: '', tec: '', full: '', plano: '', biometria: '', biometriaTipo: '', sot: '',
+        ? { ...f, tipoOferta: '', fechaNac: '', lugarNac: '', padre: '', madre: '', hogar: '', tec: '', full: '', plano: '', biometria: '', biometriaTipo: '', sot: '',
             cuotaInstalacion: esWin && esRuc20(f.paquete) ? f.cuotaInstalacion : '',
             ...(esPeruFibra ? { cantDecos: '0', adicionales: [], predio: '' } : {}) }
         : esBiometriaDirecta(f)
           ? { ...f, adicionales: [], departamento: '', provincia: '', distrito: '', direccion: '', coordenadas: '',
-              cuotaInstalacion: '', hogar: '', paquete: '', predio: '', tec: '', full: '', cantDecos: '0', cantMesh: '0', plano: '' }
+              cuotaInstalacion: '', hogar: '', paquete: '', tipoOferta: '', predio: '', tec: '', full: '', cantDecos: '0', cantMesh: '0', plano: '' }
           : { ...f, adicionales: [] }
       const r = await fetch(`${API}/publico/venta`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -853,7 +854,7 @@ export default function VentaClaro() {
     ['Ubicación', [f.departamento, f.provincia, f.distrito].filter(Boolean).join(' / ')], ['Dirección', f.direccion],
     ['Coordenadas', f.coordenadas],
     ...(esClaro ? [
-      ['Cuota de instalación', f.cuotaInstalacion], ['Claro Hogar', f.hogar], ['Paquete', f.paquete],
+      ['Cuota de instalación', f.cuotaInstalacion], ['Claro Hogar', f.hogar], ['Paquete', f.paquete], ['Tipo de oferta', f.tipoOferta],
       ['Tipo de vivienda', VIVIENDAS.find(x => x[0] === f.predio)?.[1] || f.predio],
       ['Tecnología', f.tec], ['Full Claro', f.full],
       ['Venta con biometría', f.biometria === 'SI' ? 'Sí' : f.biometria === 'NO' ? 'No' : ''],
@@ -1071,6 +1072,7 @@ export default function VentaClaro() {
                 <div><h2>Servicio CLARO</h2><p className="vc-ayuda">Lo que contrató el cliente.</p></div>
               </div>
               <Campo label="Cuota de instalación"><Opciones valor={f.cuotaInstalacion} opciones={CUOTAS} onChange={v => set('cuotaInstalacion', v)} /></Campo>
+              <Campo label="Tipo de vivienda"><Opciones valor={f.predio} opciones={VIVIENDAS} onChange={v => setF(p => ({ ...p, predio: v, tipoOferta: ofertaValida(p.tipoOferta, v) }))} /></Campo>
               <Campo label="Claro Hogar (plan)">
                 <select value={f.hogar} onChange={e => setF(p => ({ ...p, hogar: e.target.value, paquete: '' }))}>
                   <option value="">Elegir plan</option>
@@ -1083,7 +1085,11 @@ export default function VentaClaro() {
                   {paquetesClaro.map(p => <option key={p} value={p}>{p}</option>)}
                 </select>
               </Campo>
-              <Campo label="Tipo de vivienda"><Opciones valor={f.predio} opciones={VIVIENDAS} onChange={v => set('predio', v)} /></Campo>
+              <Campo label="Tipo de oferta">
+                <select value={f.tipoOferta} onChange={e => set('tipoOferta', e.target.value)}>
+                  {ofertasPara(f.predio).map(o => <option key={o} value={o}>{o}</option>)}
+                </select>
+              </Campo>
               <Campo label="Tecnología"><Opciones valor={f.tec} opciones={TECNOLOGIAS} onChange={v => set('tec', v)} /></Campo>
               <Campo label="Full Claro"><Opciones valor={f.full} opciones={[['Si', 'Sí'], ['No', 'No']]} onChange={v => set('full', v)} /></Campo>
               <Campo label="Cantidad de decos"><Opciones valor={f.cantDecos} opciones={CANTIDADES} onChange={v => set('cantDecos', v)} /></Campo>

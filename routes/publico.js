@@ -15,6 +15,7 @@ const router    = express.Router();
 const rateLimit = require('express-rate-limit');
 const db        = require('../database');
 const { errorTelefonoReferencia } = require('../utils/telefono');
+const { OFERTA_DEFECTO, errorOferta } = require('../utils/ofertas');
 const { validar, errorTexto, errorEmail, errorDni, errorFecha, errorEnteroPositivo, errorEnum, TIPO_DOC_OK } = require('../middleware/validar');
 
 const CARGOS_VENDEDOR_FUTURA = ['asesor', 'campo'];
@@ -93,6 +94,7 @@ function erroresVentaClaro(v) {
     errorEnum(v.predio, 'Tipo de vivienda', ['HORIZONTAL', 'VERTICAL']),
     errorTexto(v.tec, 'Tecnología', { requerido: pide, max: 100 }),
     errorTexto(v.paquete, 'Paquete', { requerido: pide, max: 255 }),
+    pide ? errorOferta(v.tipoOferta, v.predio) : null,
     errorTexto(v.full, 'Full Claro', { requerido: pide, max: 20 }),
     // Biometría: obligatoria; si es SI, también el tipo.
     errorTexto(v.biometria, '¿Venta con biometría?', { requerido: true, max: 3 }),
@@ -142,7 +144,7 @@ function erroresVentaWin(v, sinVivienda = false) {
 // Solo los campos del formulario, sin espacios sobrantes
 const CAMPOS = ['nombre','tipoDoc','dni','fechaNac','lugarNac','padre','madre','telefono1','telefono2','email',
   'departamento','provincia','distrito','direccion','coordenadas','cuotaInstalacion','hogar','predio','tec',
-  'paquete','full','plano','obs','cantDecos','cantMesh','meshCableado','biometria','biometriaTipo','sot'];
+  'paquete','full','plano','obs','cantDecos','cantMesh','meshCableado','biometria','biometriaTipo','sot','tipoOferta'];
 function limpiarVenta(v) {
   const out = {};
   for (const c of CAMPOS) out[c] = v?.[c] === undefined || v?.[c] === null ? '' : String(v[c]).trim();
@@ -548,8 +550,8 @@ router.post(['/venta', '/venta-claro'], limiteEnvio, async (req, res) => {
         direccion, coordenadas, fecha_nac, lugar_nac, padre, madre,
         cuota_inst, claro_hogar, predio, tecnologia, paquete,
         full_claro, cant_decos, cant_mesh, plano, estado, observacion,
-        sala_atribucion, biometria, biometria_tipo, sot
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        sala_atribucion, biometria, biometria_tipo, sot, tipo_oferta
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `, [
       dueno.id, dueno.nombre, v.tipoDoc, v.dni, v.nombre, v.email,
       v.telefono1, v.telefono2 || null, v.departamento, v.provincia, v.distrito,
@@ -561,6 +563,7 @@ router.post(['/venta', '/venta-claro'], limiteEnvio, async (req, res) => {
       String(v.biometria || '').toUpperCase() || null,
       String(v.biometria || '').toUpperCase() === 'SI' ? String(v.biometriaTipo || '').toUpperCase() || null : null,
       String(v.biometria || '').toUpperCase() === 'SI' && String(v.biometriaTipo || '').toUpperCase() === 'BIOMETRIA' ? (v.sot || null) : null,
+      esBiometriaDirecta(v) ? null : v.tipoOferta || OFERTA_DEFECTO,
     ]);
     console.log(`[publico/venta-claro] venta ${result.insertId} -> ${dueno.id ? `usuario ${dueno.id}` : `vendedor de Grupo Futura ${dueno.nombre}`}`);
     // Vendedor de Grupo Futura sin sala: se le pone su equipo de campo

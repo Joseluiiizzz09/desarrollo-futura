@@ -2062,6 +2062,7 @@ export default function Jefatura() {
       ['PUNTO_VENTA',       v => v.predio || ''],
       ['BACK ENCARGADO',    v => v.validador_nombre || ''],
       ['Empresa',           v => v.operador || 'Claro'],
+      ['Tipo de oferta',    v => v.tipo_oferta || ''],
     ], `ventas_generales_${fechaHoy()}.xlsx`)
   }
 

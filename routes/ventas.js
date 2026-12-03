@@ -6,6 +6,7 @@ const multer   = require('multer');
 const path     = require('path');
 const fs       = require('fs');
 const { errorTelefonoReferencia } = require('../utils/telefono');
+const { OFERTA_DEFECTO, errorOferta } = require('../utils/ofertas');
 const { validar, errorTexto, errorEmail, errorDni, errorFecha, errorEnteroPositivo, errorId, errorEnum, TIPO_DOC_OK } = require('../middleware/validar');
 
 const ROLES_VENTAS       = ['asesor','campo','supervisor','supcampo','backoffice','validacion','grabaciones','seguimiento','jefatura','usuarios','programacion','cobranzas','calidad','supcalidad','supgrabaciones'];
@@ -411,6 +412,7 @@ router.post('/', auth(['asesor','campo','backoffice','jefatura','usuarios']), as
       errorEnum(v.biometriaTipo, 'biometriaTipo', BIOMETRIA_TIPOS_OK),
       errorTexto(v.tec, 'tecnologia', { requerido: true, max: 100 }),
       errorTexto(v.paquete, 'paquete', { requerido: true, max: 255 }),
+      errorOferta(v.tipoOferta, v.predio),
       errorTexto(v.full, 'fullClaro', { requerido: true, max: 20 }),
       errorTexto(v.plano, 'plano', { requerido: true, max: 100 }),
       errorTexto(v.obs, 'observacion', { requerido: true, max: 1000 }),
@@ -531,8 +533,8 @@ router.post('/', auth(['asesor','campo','backoffice','jefatura','usuarios']), as
         direccion, coordenadas, fecha_nac, lugar_nac, padre, madre,
         cuota_inst, claro_hogar, predio, tecnologia, paquete,
         full_claro, cant_decos, cant_mesh, plano, estado, observacion,
-        lead_id, lead_ciclo_id, sala_atribucion, biometria, biometria_tipo
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        lead_id, lead_ciclo_id, sala_atribucion, biometria, biometria_tipo, tipo_oferta
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     `, [
       asesorVentaId, nombreAsesor, v.tipoDoc||'DNI', v.dni||null, v.nombre||null, v.email||null,
       v.telefono1||null, v.telefono2||null, v.departamento||null,
@@ -546,6 +548,7 @@ router.post('/', auth(['asesor','campo','backoffice','jefatura','usuarios']), as
       leadVenta?.id || null, cicloVentaAbierto?.id || null, salaAtribucion,
       v.biometria ? String(v.biometria).toUpperCase() : null,
       String(v.biometria || '').toUpperCase() === 'SI' && v.biometriaTipo ? String(v.biometriaTipo).toUpperCase() : null,
+      v.tipoOferta || OFERTA_DEFECTO,
     ]);
 
     if (leadVenta) {
@@ -2586,7 +2589,7 @@ router.patch('/:id/datos', auth(['supervisor','supcampo','jefatura','seguimiento
       fechaNac, lugarNac, padre, madre,
       cantDecos, cantMesh,
       observacion, canal,
-      biometria, biometriaTipo,
+      biometria, biometriaTipo, tipoOferta,
     } = req.body;
     const CANALES_VALIDOS_DATOS = ['NETCONTACT', 'KELS'];
     const canalNormDatos = canal !== undefined ? (canal ? String(canal).trim().toUpperCase() : '') : undefined;
@@ -2629,6 +2632,9 @@ router.patch('/:id/datos', auth(['supervisor','supcampo','jefatura','seguimiento
         return res.status(403).json({ ok: false, mensaje: 'Solo puedes editar ventas de tu sala.' });
     }
 
+    const errOferta = errorOferta(tipoOferta, predio !== undefined ? predio : venta.predio);
+    if (errOferta) return res.status(400).json({ ok: false, mensaje: errOferta });
+
     const campos = [], vals = [], cambios = [];
     const agregar = (col, valorNuevo) => {
       if (valorNuevo === undefined) return;
@@ -2650,6 +2656,7 @@ router.patch('/:id/datos', auth(['supervisor','supcampo','jefatura','seguimiento
     agregar('direccion',   direccion);
     agregar('coordenadas', coordenadas);
     agregar('paquete',     paquete);
+    agregar('tipo_oferta', tipoOferta || undefined);
     agregar('cuota_inst',  cuotaInstalacion);
     agregar('claro_hogar', hogar);
     agregar('predio',      predio);
