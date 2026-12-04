@@ -8,6 +8,7 @@ const router  = express.Router();
 const db      = require('../database');
 const auth    = require('../middleware/auth');
 const { cambioDeEstado, asegurarTabla } = require('../utils/ventasMovil');
+const { vendedoresGrupoFutura } = require('../utils/salasGrupoFutura');
 
 asegurarTabla().catch(e => console.error('[ventas-movil] no se pudo preparar la tabla:', e.message || e));
 
@@ -24,6 +25,49 @@ router.get('/', auth(['jefatura']), async (req, res) => {
   } catch (e) {
     console.error('[GET /ventas-movil]', e.message || e);
     res.status(500).json({ ok: false, mensaje: 'Error al obtener las ventas móviles' });
+  }
+});
+
+// GET /api/ventas-movil/reportes?desde=&hasta= — ventas por asesor, con su equipo.
+// Incluye a los vendedores de campo que todavía no tienen ventas.
+const FECHA_OK = /^20\d{2}-\d{2}-\d{2}$/;
+const nombrePlano = n => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase().replace(/\s+/g, ' ');
+router.get('/reportes', auth(['jefatura']), async (req, res) => {
+  try {
+    const desde = String(req.query.desde || ''), hasta = String(req.query.hasta || '');
+    if (!FECHA_OK.test(desde) || !FECHA_OK.test(hasta)) return res.status(400).json({ ok: false, mensaje: 'Elige un rango de fechas' });
+    await asegurarTabla();
+    const [[ventas], vendedores] = await Promise.all([
+      db.query(`
+        SELECT vm.estado, vm.asesor_id, vm.asesor_nombre, vm.sala, u.nombre AS u_nombre, u.usuario AS u_usuario, u.sala AS u_sala
+          FROM ventas_movil vm LEFT JOIN usuarios u ON u.id = vm.asesor_id
+         WHERE vm.created_at >= ? AND vm.created_at < DATE_ADD(?, INTERVAL 1 DAY)`, [desde, hasta]),
+      vendedoresGrupoFutura().catch(() => null),
+    ]);
+    const nuevo = (nombre, equipo) => ({ nombre: String(nombre || 'SIN NOMBRE').trim().toUpperCase(), equipo: String(equipo || 'SIN EQUIPO').trim().toUpperCase(), total: 0, PENDIENTE: 0, PROGRAMADO: 0, ACTIVA: 0, CAIDA: 0 });
+    const asesores = [], porUsuario = new Map(), porNombre = new Map(), otros = new Map();
+    for (const x of vendedores || []) {
+      if (!x.equipo) continue;
+      const a = nuevo(x.nombre, x.equipo);
+      asesores.push(a);
+      if (x.usuario) porUsuario.set(String(x.usuario).trim().toLowerCase(), a);
+      porNombre.set(nombrePlano(x.nombre), a);
+    }
+    for (const v of ventas) {
+      const nombre = v.u_nombre || v.asesor_nombre;
+      let a = porUsuario.get(String(v.u_usuario || '').trim().toLowerCase()) || porNombre.get(nombrePlano(nombre));
+      if (!a) {
+        const clave = v.asesor_id || nombrePlano(nombre);
+        a = otros.get(clave);
+        if (!a) { a = nuevo(nombre, v.u_sala || v.sala); otros.set(clave, a); asesores.push(a); }
+      }
+      a.total++;
+      if (a[v.estado] !== undefined) a[v.estado]++;
+    }
+    res.json({ ok: true, asesores, aviso: vendedores ? '' : 'No se pudieron cargar los equipos de campo. Por ahora solo salen los asesores con ventas.' });
+  } catch (e) {
+    console.error('[GET /ventas-movil/reportes]', e.message || e);
+    res.status(500).json({ ok: false, mensaje: 'Error al obtener los reportes' });
   }
 });
 

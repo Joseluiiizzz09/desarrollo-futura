@@ -132,6 +132,21 @@ body {
 .movil-ver.borrar:hover { background: #fef2f2; }
 .movil-ver:disabled { opacity: .4; cursor: default; }
 .movil-paginas { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 10px 16px; font-size: 11px; color: #6b7280; }
+.movil-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.movil-filtros button, .movil-filtros select { min-height: 38px; padding: 8px 14px; border: 1px solid #d1d5db; border-radius: 10px; background: #fff; color: #374151; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.movil-filtros select { max-width: 100%; }
+.movil-filtros button.activo { background: #111827; border-color: #111827; color: #fff; }
+@media (max-width: 640px) { .jef-root .flujo-kpi-grid.movil-kpis { grid-template-columns: 1fr 1fr; } }
+.movil-reporte { margin-bottom: 18px; }
+.jef-root .movil-reporte td { max-width: none; }
+.movil-reporte .num { text-align: right; font-variant-numeric: tabular-nums; }
+.movil-reporte .cero { color: #9ca3af; }
+.movil-barra { display: flex; align-items: center; gap: 10px; min-width: 150px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.movil-barra span { width: 30px; text-align: right; }
+.movil-barra i { display: block; height: 8px; border-radius: 0 4px 4px 0; background: #2563eb; }
+.movil-barra div { flex: 1; }
+.movil-equipo { padding: 4px 0; border: 0; background: none; color: var(--dark); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.movil-equipo:hover, .movil-equipo[aria-pressed=true] { color: #1d4ed8; text-decoration: underline; text-underline-offset: 3px; }
 .movil-modal .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 0 12px; margin-bottom: 14px; border-bottom: 1px solid #e5e7eb; }
 .movil-modal .modal-head-title { font-size: 14px; font-weight: 800; color: var(--dark); }
 .movil-modal .modal-close { width: 30px; height: 30px; flex: none; border: 0; border-radius: 8px; background: #f3f4f6; color: #374151; font-size: 18px; line-height: 1; cursor: pointer; }

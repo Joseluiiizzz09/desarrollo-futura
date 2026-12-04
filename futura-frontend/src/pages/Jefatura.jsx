@@ -18,6 +18,7 @@ import { permisosDeUsuario, usuarioTieneCargo } from '../utils/roles'
 import { ACCESOS, esAcceso } from '../utils/rutas'
 import { useCampanas } from '../utils/campanas'
 import VentasMovil from '../components/VentasMovil'
+import ReportesMovil from '../components/ReportesMovil'
 import PaquetesCatalogo from '../components/PaquetesCatalogo'
 import CampanasCatalogo from '../components/CampanasCatalogo'
 import { responseChanged, setVisibleInterval, clearVisibleInterval } from '../utils/polling'
@@ -2381,6 +2382,7 @@ export default function Jefatura() {
           <div className="sidebar-sep">Operaciones</div>
           <button className={`nav-btn${seccion==='movil-ventas'?' active':''}`} onClick={()=>irSeccion('movil-ventas')}><span className="nav-dot"></span> Ventas generales</button>
           <button className={`nav-btn${seccion==='movil-seguimiento'?' active':''}`} onClick={()=>irSeccion('movil-seguimiento')}><span className="nav-dot"></span> Seguimiento</button>
+          <button className={`nav-btn${seccion==='movil-reportes'?' active':''}`} onClick={()=>irSeccion('movil-reportes')}><span className="nav-dot"></span> Reportes</button>
           </> : <>
           <div className="sidebar-sep">General</div>
           <button className={`nav-btn${seccion==='dashboard'?'   active':''}`} onClick={()=>irSeccion('dashboard')}><span className="nav-dot"></span> Dashboard</button>
@@ -3143,7 +3145,7 @@ export default function Jefatura() {
           {/* ===== MÓVIL (entran desde el formulario VEXA) ===== */}
           {esMovil && (
             <section className="section active" key={seccion}>
-              <VentasMovil vista={seccion === 'movil-seguimiento' ? 'seguimiento' : 'ventas'} />
+              {seccion === 'movil-reportes' ? <ReportesMovil /> : <VentasMovil vista={seccion === 'movil-seguimiento' ? 'seguimiento' : 'ventas'} />}
             </section>
           )}
 
