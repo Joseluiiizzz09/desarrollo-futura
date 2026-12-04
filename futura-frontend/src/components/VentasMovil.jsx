@@ -27,11 +27,14 @@ function Comentario({ venta, onGuardar }) {
 
 const dia = f => (f ? String(f).slice(0, 10).split('-').reverse().join('/') : '')
 
+// Fecha y tramo que eligió el vendedor
+const entrega = v => [dia(v.fecha_entrega), v.tramo_entrega].filter(Boolean).join(' · ') || '—'
+
 // Cambiar estado: Programado y Activa piden SEC y fecha; Caída, el motivo
 function CambiarEstado({ venta, onGuardar, onCerrar }) {
   const [estado, setEstado] = useState(venta.estado)
   const [sec, setSec] = useState(venta.sec || '')
-  const [fecha, setFecha] = useState(venta.fecha_programada || '')
+  const [fecha, setFecha] = useState(venta.fecha_programada || venta.fecha_entrega || '')
   const [motivo, setMotivo] = useState(venta.motivo || '')
   const [comentario, setComentario] = useState(venta.comentario || '')
   const [error, setError] = useState('')
@@ -158,7 +161,7 @@ Se podrá restablecer desde Eliminaciones generales.`)) return
   const paginas = Math.max(1, Math.ceil(filtradas.length / POR_PAGINA))
   const pag = Math.min(pagina, paginas)
   const visibles = filtradas.slice((pag - 1) * POR_PAGINA, pag * POR_PAGINA)
-  const columnas = ['Fecha', 'Cliente', 'Documento', 'Teléfono', 'Vendedor', 'Tipo de línea', 'Número a portar', 'Plan',
+  const columnas = ['Fecha', 'Cliente', 'Documento', 'Teléfono', 'Vendedor', 'Tipo de línea', 'Número a portar', 'Plan', 'Entrega',
     ...(esSeguimiento ? ['Estado', 'SEC', 'Fecha programada', 'Comentario'] : ['Modalidad', 'Operador cedente', 'Método de pago', 'Distrito', 'Estado']), 'Acciones']
 
   return (
@@ -200,6 +203,7 @@ Se podrá restablecer desde Eliminaciones generales.`)) return
                   <td>{v.tipo_linea}</td>
                   <td>{v.numero_portar || '—'}</td>
                   <td>S/ {v.plan}</td>
+                  <td>{entrega(v)}</td>
                   {esSeguimiento ? <>
                     <td>
                       <button type="button" className={`movil-cambiar ${COLOR[v.estado] || ''}`} title="Cambiar estado" onClick={() => setCambiando(v)}>{v.estado}</button>
@@ -250,7 +254,7 @@ Se podrá restablecer desde Eliminaciones generales.`)) return
                   ['Referencia de domicilio', detalle.referencia], ['Coordenadas', detalle.coordenadas],
                   ['Tipo de línea', detalle.tipo_linea], ['Número a portar', detalle.numero_portar],
                   ['Operador cedente', detalle.operador_cedente], ['Plan', `S/ ${detalle.plan}`],
-                  ['Modalidad', detalle.modalidad], ['Método de pago', detalle.metodo_pago],
+                  ['Modalidad', detalle.modalidad], ['Método de pago', detalle.metodo_pago], ['Entrega', entrega(detalle)],
                   ['Estado', [detalle.estado, detalle.motivo].filter(Boolean).join(' · ')], ['SEC', detalle.sec],
                   ['Fecha programada', dia(detalle.fecha_programada)], ['Observación', detalle.observacion], ['Comentario', detalle.comentario],
                   ['Vendedor', detalle.asesor_nombre], ['Sala', detalle.sala], ['Actualizado por', detalle.actualizado_por],

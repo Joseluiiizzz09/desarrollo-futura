@@ -5,13 +5,14 @@
    Las mismas listas están en futura-frontend/src/utils/movil.js.
    ================================================ */
 const db = require('../database');
-const { validar, errorTexto, errorEmail, errorDni, errorEnum, TIPO_DOC_OK } = require('../middleware/validar');
+const { validar, errorFecha, errorTexto, errorEmail, errorDni, errorEnum, TIPO_DOC_OK } = require('../middleware/validar');
 
 const PLANES = ['49.90', '56.90', '60.90', '69.90', '79.90', '95.90', '109.90', '159.90', '189.90', '289.90'];
 const TIPOS_LINEA = ['PORTABILIDAD', 'ALTA NUEVA'];
 const MODALIDADES = ['PREPAGO', 'POSTPAGO'];
 const CEDENTES = ['MOVISTAR', 'ENTEL', 'BITEL', 'OTRO'];
 const METODOS_PAGO = ['BILLETERA DIGITAL', 'TARJETA'];
+const TRAMOS_ENTREGA = ['9 A 11', '11 A 1', '2 A 5'];
 const ESTADOS = ['PENDIENTE', 'PROGRAMADO', 'ACTIVA', 'CAIDA'];
 const ESTADOS_CON_SEC = ['PROGRAMADO', 'ACTIVA'];
 const MOTIVOS_CAIDA = ['NO CONTESTA', 'NO PASA HUELLA DACTILAR', 'NO TIENE DNI FISICO', 'NO TIENE 1 SOL PARA EL PAGO DEL CHIP', 'RECIBO VENCIDO'];
@@ -52,6 +53,8 @@ function asegurarTabla() {
         INDEX idx_vm_asesor (asesor_id)
       )
     `).then(async () => {
+      const [e] = await db.query("SHOW COLUMNS FROM ventas_movil LIKE 'fecha_entrega'");
+      if (!e.length) await db.query('ALTER TABLE ventas_movil ADD COLUMN fecha_entrega DATE NULL, ADD COLUMN tramo_entrega VARCHAR(20) NULL');
       const [c] = await db.query("SHOW COLUMNS FROM ventas_movil LIKE 'sec'");
       if (c.length) return;
       // Nombres de estado anteriores → los actuales (una sola vez, antes de crear las columnas)
@@ -65,12 +68,12 @@ function asegurarTabla() {
 }
 
 const CAMPOS = ['nombre', 'tipoDoc', 'dni', 'telefono1', 'telefono2', 'email', 'departamento', 'provincia', 'distrito',
-  'direccion', 'referencia', 'coordenadas', 'tipoLinea', 'numeroPortar', 'operadorCedente', 'planMovil', 'modalidad', 'metodoPago', 'obs'];
+  'direccion', 'referencia', 'coordenadas', 'tipoLinea', 'numeroPortar', 'operadorCedente', 'planMovil', 'modalidad', 'metodoPago', 'fechaEntrega', 'tramoEntrega', 'obs'];
 function limpiarVentaMovil(v) {
   const out = {};
   for (const c of CAMPOS) out[c] = v?.[c] === undefined || v?.[c] === null ? '' : String(v[c]).trim();
   out.tipoDoc = (out.tipoDoc || 'DNI').toUpperCase();
-  for (const c of ['tipoLinea', 'operadorCedente', 'modalidad', 'metodoPago']) out[c] = out[c].toUpperCase();
+  for (const c of ['tipoLinea', 'operadorCedente', 'modalidad', 'metodoPago', 'tramoEntrega']) out[c] = out[c].toUpperCase();
   out.email = out.email.toLowerCase();
   // Solo la portabilidad lleva número y operador de origen
   if (out.tipoLinea !== 'PORTABILIDAD') { out.numeroPortar = ''; out.operadorCedente = ''; }
@@ -105,6 +108,10 @@ function erroresVentaMovil(v) {
     errorEnum(v.modalidad, 'Modalidad', MODALIDADES),
     errorTexto(v.metodoPago, 'Método de pago', { requerido: true, max: 40 }),
     errorEnum(v.metodoPago, 'Método de pago', METODOS_PAGO),
+    errorTexto(v.fechaEntrega, 'Fecha de entrega', { requerido: true, max: 10 }),
+    errorFecha(v.fechaEntrega, 'Fecha de entrega'),
+    errorTexto(v.tramoEntrega, 'Tramo de entrega', { requerido: true, max: 20 }),
+    errorEnum(v.tramoEntrega, 'Tramo de entrega', TRAMOS_ENTREGA),
     errorTexto(v.obs, 'Observación', { max: 1000 }),
   ]);
 }
@@ -118,7 +125,8 @@ async function registrarVentaMovil(v, dueno) {
     departamento: v.departamento, provincia: v.provincia, distrito: v.distrito,
     direccion: v.direccion, referencia: v.referencia, coordenadas: v.coordenadas || null,
     tipo_linea: v.tipoLinea, numero_portar: v.numeroPortar || null, operador_cedente: v.operadorCedente || null,
-    plan: v.planMovil, modalidad: v.modalidad, metodo_pago: v.metodoPago, observacion: v.obs || null,
+    plan: v.planMovil, modalidad: v.modalidad, metodo_pago: v.metodoPago,
+    fecha_entrega: v.fechaEntrega, tramo_entrega: v.tramoEntrega, observacion: v.obs || null,
   };
   const [r] = await db.query('INSERT INTO ventas_movil SET ?', [fila]);
   return r.insertId;

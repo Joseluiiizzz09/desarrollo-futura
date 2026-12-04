@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { API, ncHeaders } from '../services/api'
 import { responseChanged, setVisibleInterval, clearVisibleInterval } from '../utils/polling'
 import RangoFechasPicker from './RangoFechasPicker'
+import { hoyLima } from '../utils/movil'
 import '../styles/movil.css'
 
 // Reportes CLARO MÓVIL en Jefatura: jefe → (clic) supervisores → (clic)
 // asesores, según la fecha en que se cargó la venta.
 const SIN_JEFE = 'SIN JEFE ASIGNADO'
 const ESTADOS = [['PENDIENTE', 'Pendientes'], ['PROGRAMADO', 'Programadas'], ['ACTIVA', 'Activas'], ['CAIDA', 'Caídas']]
-const hoyLima = () => new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10)
 const lunes = hoy => {
   const d = new Date(`${hoy}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7)

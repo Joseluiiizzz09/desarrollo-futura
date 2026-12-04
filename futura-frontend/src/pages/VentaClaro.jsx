@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { API } from '../services/api'
 import { errorTelefonoReferencia } from '../utils/telefono'
 import { OFERTA_DEFECTO, ofertasPara, ofertaValida } from '../utils/ofertas'
-import { PLANES_MOVIL, TIPOS_LINEA, MODALIDADES, CEDENTES, METODOS_PAGO } from '../utils/movil'
+import { PLANES_MOVIL, TIPOS_LINEA, MODALIDADES, CEDENTES, METODOS_PAGO, TRAMOS_ENTREGA, hoyLima } from '../utils/movil'
 import IconoServicio from '../components/IconoServicio'
 import { UBIGEO, UBIGEO_CLARO } from '../services/ubigeo'
 
@@ -30,7 +30,7 @@ const CANTIDADES = ['0', '1', '2', '3', '4', '5']
 const DATOS_SERVICIO = {
   cuotaInstalacion:'', hogar:'', paquete:'', predio:'', tec:'', full:'', cantDecos:'0', cantMesh:'', meshCableado:'', plano:'', obs:'', adicionales:[],
   tipoOferta:OFERTA_DEFECTO, biometria:'', biometriaTipo:'', sot:'', regionWin:'', winTipoPlan:'', winServicio:'',
-  servicio:'', referencia:'', tipoLinea:'', numeroPortar:'', operadorCedente:'', planMovil:'', modalidad:'', metodoPago:'',
+  servicio:'', referencia:'', tipoLinea:'', numeroPortar:'', operadorCedente:'', planMovil:'', modalidad:'', metodoPago:'', fechaEntrega:'', tramoEntrega:'',
 }
 const VACIO = {
   operador:'',
@@ -182,6 +182,9 @@ function faltantes(paso, f) {
       pedir(f.planMovil, 'Plan')
       pedir(f.modalidad, 'Modalidad')
       pedir(f.metodoPago, 'Método de pago')
+      pedir(f.fechaEntrega, 'Fecha de entrega')
+      if (f.fechaEntrega && f.fechaEntrega < hoyLima()) req.push('La fecha de entrega no puede ser anterior a hoy')
+      pedir(f.tramoEntrega, 'Tramo de entrega')
     } else if (claro) {
       pedir(f.cuotaInstalacion, 'Cuota de instalación')
       pedir(f.hogar, 'Claro Hogar (plan)')
@@ -956,6 +959,7 @@ export default function VentaClaro() {
       ['Tipo de línea', textoDe(TIPOS_LINEA, f.tipoLinea)],
       ...(f.tipoLinea === 'PORTABILIDAD' ? [['Número a portar', f.numeroPortar], ['Operador cedente', textoDe(CEDENTES, f.operadorCedente)]] : []),
       ['Plan', f.planMovil && `S/ ${f.planMovil}`], ['Modalidad', textoDe(MODALIDADES, f.modalidad)], ['Método de pago', textoDe(METODOS_PAGO, f.metodoPago)],
+      ['Fecha de entrega', f.fechaEntrega.split('-').reverse().join('/')], ['Tramo de entrega', textoDe(TRAMOS_ENTREGA, f.tramoEntrega)],
     ] : esClaro ? [
       ['Cuota de instalación', f.cuotaInstalacion], ['Claro Hogar', f.hogar], ['Paquete', f.paquete], ['Tipo de oferta', f.tipoOferta],
       ['Tipo de vivienda', VIVIENDAS.find(x => x[0] === f.predio)?.[1] || f.predio],
@@ -1208,6 +1212,8 @@ export default function VentaClaro() {
               </Campo>
               <Campo label="Modalidad"><Opciones valor={f.modalidad} opciones={MODALIDADES} onChange={v => set('modalidad', v)} /></Campo>
               <Campo label="Método de pago"><Opciones valor={f.metodoPago} opciones={METODOS_PAGO} onChange={v => set('metodoPago', v)} /></Campo>
+              <Campo label="Fecha de entrega"><input type="date" aria-label="Fecha de entrega" min={hoyLima()} value={f.fechaEntrega} onChange={e => set('fechaEntrega', e.target.value)} /></Campo>
+              <Campo label="Tramo de entrega"><Opciones valor={f.tramoEntrega} opciones={TRAMOS_ENTREGA} onChange={v => set('tramoEntrega', v)} /></Campo>
               <Campo label="Observación" opcional><textarea value={f.obs} onChange={e => set('obs', e.target.value)} placeholder="Escribe aquí cualquier detalle de la venta" /></Campo>
             </div>
           )}
