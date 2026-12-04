@@ -8,6 +8,7 @@ import ProgramacionInfoCell from '../components/ProgramacionInfoCell'
 import WhatsappSeguimientoBoton from '../components/WhatsappSeguimientoBoton'
 import CanalBadge from '../components/CanalBadge'
 import RangoFechasPicker from '../components/RangoFechasPicker'
+import VentasMovil from '../components/VentasMovil'
 import { API, ncHeaders } from '../services/api'
 import { responseChanged, setVisibleInterval, clearVisibleInterval } from '../utils/polling'
 import '../styles/seguimiento.css'
@@ -544,6 +545,13 @@ export default function Seguimiento() {
 
   function salir() { logout(); navigate('/login') }
 
+  // Servicio: Fija (hogar) o Móvil. Se recuerda al recargar la página.
+  const [esMovil, setEsMovil] = useState(() => { try { return sessionStorage.getItem('nc_seg_servicio') === 'MOVIL' } catch { return false } })
+  function elegirServicio(movil) {
+    setEsMovil(movil)
+    try { sessionStorage.setItem('nc_seg_servicio', movil ? 'MOVIL' : 'FIJA') } catch { /* sin almacenamiento */ }
+  }
+
   const motivosParaEstado = estNuevo === 'caida' ? MOTIVOS_CAIDA : (estNuevo === 'rechazo' || estNuevo === 'rechazado') ? MOTIVOS_RECH : []
 
   return (
@@ -568,7 +576,16 @@ export default function Seguimiento() {
         </div>
       </div>
 
-      <div className="main-content">
+      <div className="main-content seg-servicio">
+        <div className="servicio-selector" role="group" aria-label="Servicio">
+          <button type="button" className={esMovil ? '' : 'active'} aria-pressed={!esMovil} onClick={() => elegirServicio(false)}>Fija</button>
+          <button type="button" className={esMovil ? 'active' : ''} aria-pressed={esMovil} onClick={() => elegirServicio(true)}>Móvil</button>
+        </div>
+      </div>
+
+      {esMovil && <div className="main-content seg-movil"><VentasMovil vista="seguimiento" /></div>}
+
+      <div className="main-content" hidden={esMovil}>
         <div className="page-header">
           <div className="page-header-left">
             <h2>Seguimiento de Ventas</h2>

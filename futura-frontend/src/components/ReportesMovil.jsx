@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { API, ncHeaders } from '../services/api'
 import { responseChanged, setVisibleInterval, clearVisibleInterval } from '../utils/polling'
 import RangoFechasPicker from './RangoFechasPicker'
+import '../styles/movil.css'
 
 // Reportes CLARO MÓVIL en Jefatura: jefe → (clic) supervisores → (clic)
 // asesores, según la fecha en que se cargó la venta.

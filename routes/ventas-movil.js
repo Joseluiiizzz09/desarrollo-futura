@@ -1,6 +1,6 @@
 /* ================================================
    ROUTES/VENTAS-MOVIL.JS
-   Ventas CLARO MÓVIL para Jefatura (selector Fija / Móvil). Se registran desde
+   Ventas CLARO MÓVIL para Jefatura y Seguimiento (selector Fija / Móvil). Se registran desde
    el formulario VEXA (routes/publico.js).
    ================================================ */
 const express = require('express');
@@ -13,7 +13,7 @@ const { vendedoresGrupoFutura, equiposCampoGrupoFutura } = require('../utils/sal
 asegurarTabla().catch(e => console.error('[ventas-movil] no se pudo preparar la tabla:', e.message || e));
 
 // GET /api/ventas-movil
-router.get('/', auth(['jefatura']), async (req, res) => {
+router.get('/', auth(['jefatura', 'seguimiento']), async (req, res) => {
   try {
     await asegurarTabla();
     const [data] = await db.query(`
@@ -83,7 +83,7 @@ router.get('/reportes', auth(['jefatura']), async (req, res) => {
 });
 
 // PATCH /api/ventas-movil/:id — Seguimiento: { estado?, sec, fechaProgramada, motivo, comentario? }
-router.patch('/:id', auth(['jefatura']), async (req, res) => {
+router.patch('/:id', auth(['jefatura', 'seguimiento']), async (req, res) => {
   try {
     await asegurarTabla();
     const cambios = {};

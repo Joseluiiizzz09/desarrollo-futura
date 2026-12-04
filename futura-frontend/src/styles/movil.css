@@ -1,0 +1,76 @@
+/* Claro Móvil: lo comparten Jefatura y Seguimiento */
+/* Selector de servicio: Fija / Móvil */
+.servicio-selector { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; margin: 2px 0 6px; background: #eef0f3; border-radius: 10px; flex-shrink: 0; }
+.servicio-selector button { height: 32px; border: 0; border-radius: 8px; background: transparent; color: #6b7280; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.servicio-selector button:hover { color: #111827; }
+.servicio-selector button.active { background: #111827; color: #fff; }
+.movil-error { margin-bottom: 14px; padding: 11px 14px; border-radius: 10px; background: #fef2f2; color: #991b1b; font-size: 12px; }
+.movil-estado { display: inline-block; padding: 5px 9px; border: 1px solid #d1d5db; border-radius: 8px; background: #f3f4f6; color: #374151; font: inherit; font-size: 10px; font-weight: 700; }
+.movil-cambiar { display: inline-flex; align-items: center; gap: 7px; padding: 6px 2px; border: 0; background: none; font: inherit; font-size: 11px; font-weight: 700; color: #374151; cursor: pointer; }
+.movil-cambiar::after { content: ''; width: 6px; height: 6px; margin-top: -3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.movil-cambiar:hover { text-decoration: underline; text-underline-offset: 3px; }
+.movil-cambiar.k-yellow { color: #854d0e; }
+.movil-cambiar.k-blue { color: #1d4ed8; }
+.movil-cambiar.k-green { color: #047857; }
+.movil-cambiar.k-red { color: #b91c1c; }
+.movil-motivo { font-size: 10px; color: #6b7280; }
+.movil-sub { margin: 0 0 16px; font-size: 12px; color: #6b7280; }
+.movil-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.movil-form label { display: block; font-size: 11px; font-weight: 700; color: #4b5563; }
+.movil-form .ancho { grid-column: 1 / -1; }
+.movil-form input, .movil-form select, .movil-form textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 10px; background: #fff; color: #111827; font: inherit; font-size: 13px; font-weight: 500; }
+.movil-form textarea { resize: vertical; }
+.movil-botones { display: flex; justify-content: flex-end; gap: 10px; }
+.movil-botones button { padding: 10px 20px; border: 1px solid #d1d5db; border-radius: 10px; background: #fff; color: #374151; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.movil-botones .pri { background: #111827; border-color: #111827; color: #fff; }
+.movil-botones button:disabled { opacity: .6; cursor: default; }
+.movil-estado.k-yellow { background: #fef9c3; color: #854d0e; border-color: #fde047; }
+.movil-estado.k-blue { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+.movil-estado.k-green { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.movil-estado.k-red { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.movil-comentario { width: 240px; padding: 6px 9px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; font: inherit; font-size: 11px; color: #111827; }
+.movil-ver { padding: 6px 12px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: #111827; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.tabla.movil-tabla thead th:last-child, .movil-tabla td:last-child:not(.tabla-empty) { position: sticky; right: 0; z-index: 1; box-shadow: -1px 0 0 #e5e7eb; }
+.movil-tabla td:last-child:not(.tabla-empty) { background: #fff; }
+.tabla.movil-tabla thead th:last-child { z-index: 3; background: #111827; }
+.movil-ver.borrar { margin-left: 6px; border-color: #fecaca; color: #b91c1c; }
+.movil-ver.borrar:hover { background: #fef2f2; }
+.movil-ver:disabled { opacity: .4; cursor: default; }
+.movil-paginas { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 10px 16px; font-size: 11px; color: #6b7280; }
+.movil-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.movil-filtros button { min-height: 38px; padding: 8px 14px; border: 1px solid #d1d5db; border-radius: 10px; background: #fff; color: #374151; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.movil-filtros button.activo { background: #111827; border-color: #111827; color: #fff; }
+@media (max-width: 640px) { .jef-root .flujo-kpi-grid.movil-kpis { grid-template-columns: 1fr 1fr; } }
+.movil-reporte { margin-bottom: 18px; }
+.jef-root .movil-reporte td { max-width: none; }
+.movil-reporte .num { text-align: right; font-variant-numeric: tabular-nums; }
+.movil-reporte .cero { color: #9ca3af; }
+.movil-barra { display: flex; align-items: center; gap: 10px; min-width: 150px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.movil-barra span { width: 30px; text-align: right; }
+.movil-barra i { display: block; height: 8px; border-radius: 0 4px 4px 0; background: #2563eb; }
+.movil-barra div { flex: 1; }
+.movil-nodo { padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.movil-nodo .vhc-flecha { width: 18px; font-size: 15px; line-height: 1; }
+.jef-root .movil-reporte tr:is(.nivel-0, .nivel-1) { cursor: pointer; }
+.jef-root .movil-reporte tr.nivel-0 td { background: #fff; font-weight: 700; }
+.jef-root .movil-reporte tr.nivel-1 td { background: #f8fafc; }
+.jef-root .movil-reporte tr.nivel-2 td { background: #fff; }
+.jef-root .movil-reporte tr:is(.nivel-0, .nivel-1):hover td { background: #eef2ff; }
+.jef-root .movil-reporte tr.nivel-1 td:first-child { padding-left: 34px; font-weight: 600; }
+.jef-root .movil-reporte tr.nivel-2 td:first-child { padding-left: 70px; }
+.movil-modal .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 0 12px; margin-bottom: 14px; border-bottom: 1px solid #e5e7eb; }
+.movil-modal .modal-head-title { font-size: 14px; font-weight: 800; color: #111827; }
+.movil-modal .modal-close { width: 30px; height: 30px; flex: none; border: 0; border-radius: 8px; background: #f3f4f6; color: #374151; font-size: 18px; line-height: 1; cursor: pointer; }
+.movil-modal .modal-body { padding: 0; }
+.movil-detalle { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 18px; margin: 0; }
+.movil-detalle dt { font-size: 10px; font-weight: 700; color: #6b7280; }
+.movil-detalle dd { margin: 2px 0 0; font-size: 13px; font-weight: 600; color: #111827; overflow-wrap: anywhere; white-space: pre-wrap; }
+/* En el panel de Seguimiento (los indicadores usan las clases de Jefatura) */
+.seg-servicio { padding-bottom: 0; }
+.seg-servicio .servicio-selector { width: 220px; max-width: 100%; margin: 0; }
+.seg-movil .flujo-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.seg-movil .flujo-kpi { font-family: inherit; text-align: left; cursor: pointer; }
+.seg-movil .flujo-kpi.active { outline: 2px solid #111827; outline-offset: -1px; }
+.seg-movil .flujo-kpi.k-yellow { border-left-color: #d97706; }
+.seg-movil .flujo-kpi.k-magenta { border-left-color: #be185d; }
+.seg-movil td.tabla-empty { padding: 44px; text-align: center; color: #6b7280; }

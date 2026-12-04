@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { API, ncHeaders } from '../services/api'
 import { responseChanged, setVisibleInterval, clearVisibleInterval } from '../utils/polling'
 import { ESTADOS_MOVIL, ESTADOS_CON_SEC, MOTIVOS_CAIDA } from '../utils/movil'
+import '../styles/movil.css'
 
-// Ventas CLARO MÓVIL en Jefatura. vista: 'ventas' (todos los datos) o
+// Ventas CLARO MÓVIL en Jefatura y Seguimiento. vista: 'ventas' (todos los datos) o
 // 'seguimiento' (cambiar estado y comentario).
 const COLOR = { PENDIENTE: 'k-yellow', PROGRAMADO: 'k-blue', ACTIVA: 'k-green', CAIDA: 'k-red' }
 const ETIQUETA = { PENDIENTE: 'Pendientes', PROGRAMADO: 'Programadas', ACTIVA: 'Activas', CAIDA: 'Caídas' }
