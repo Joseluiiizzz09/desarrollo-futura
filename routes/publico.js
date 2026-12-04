@@ -436,14 +436,15 @@ router.post('/mis-ventas', limiteLista, async (req, res) => {
          WHERE ${usuarios.length ? 'LOWER(u.usuario) IN (?) OR ' : ''}UPPER(TRIM(COALESCE(u.nombre, v.asesor_nombre))) = ?
          ORDER BY v.id DESC LIMIT 200
       `, usuarios.length ? [usuarios, porNombre || '#'] : [porNombre]);
+      // Sin COALESCE entre las dos tablas: tienen distinta intercalación y MySQL lo rechaza
       await asegurarTablaMovil();
       [deMovil] = await db.query(`
         SELECT v.id, DATE_FORMAT(v.created_at, '%Y-%m-%d %H:%i') AS created_at,
                v.nombre, v.dni, v.distrito, v.tipo_linea, v.plan, v.estado, v.comentario
           FROM ventas_movil v LEFT JOIN usuarios u ON u.id = v.asesor_id
-         WHERE ${usuarios.length ? 'LOWER(u.usuario) IN (?) OR ' : ''}UPPER(TRIM(COALESCE(u.nombre, v.asesor_nombre))) = ?
+         WHERE ${usuarios.length ? 'LOWER(u.usuario) IN (?) OR ' : ''}UPPER(TRIM(u.nombre)) = ? OR (u.id IS NULL AND UPPER(TRIM(v.asesor_nombre)) = ?)
          ORDER BY v.id DESC LIMIT 200
-      `, usuarios.length ? [usuarios, porNombre || '#'] : [porNombre]);
+      `, [...(usuarios.length ? [usuarios] : []), porNombre || '#', porNombre || '#']);
     }
 
     const fila = (v, operador, extra = {}) => ({
