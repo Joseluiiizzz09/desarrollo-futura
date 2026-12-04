@@ -19,6 +19,8 @@ const { OFERTA_DEFECTO, errorOferta } = require('../utils/ofertas');
 const { asegurarTabla: asegurarTablaMovil, limpiarVentaMovil, erroresVentaMovil, registrarVentaMovil } = require('../utils/ventasMovil');
 const { validar, errorTexto, errorEmail, errorDni, errorFecha, errorEnteroPositivo, errorEnum, TIPO_DOC_OK } = require('../middleware/validar');
 
+const { equiposCampoGrupoFutura, vendedoresGrupoFutura } = require('../utils/salasGrupoFutura');
+
 const CARGOS_VENDEDOR_FUTURA = ['asesor', 'campo'];
 // Vende si su cargo principal o uno adicional (permisos) es de vendedor:
 // p. ej. un Jefe de área que además es Asesor Campo.
@@ -389,6 +391,124 @@ function ultimaNota(obs) {
   return lineas.length ? lineas[lineas.length - 1].replace(/^\[[^\]]*\]\s*/, '').substring(0, 200) : '';
 }
 
+// Venta con la forma que muestra "Mis ventas"
+const filaVenta = (v, operador, extra = {}) => ({
+  clave: `${operador}-${extra.origen || 'x'}-${v.id}`,
+  operador,
+  fecha: String(v.created_at || '').replace('T', ' ').substring(0, 16),
+  cliente: v.nombre || '', dni: v.dni || '', distrito: v.distrito || '',
+  paquete: operador === 'CLARO' ? [v.claro_hogar, v.paquete].filter(Boolean).join(' · ') : (v.paquete || ''),
+  estado: String(v.estado || 'VENTA').toUpperCase(),
+  grabacion: String(v.estado_grab || '').toLowerCase(),
+  programada: v.fecha_programada ? String(v.fecha_programada).substring(0, 10) : '',
+  nota: ultimaNota(v.obs_validacion),
+  // Comentario de Programación (SEC, motivo de bloqueo...) para que el vendedor haga seguimiento
+  comentario: String(v.obs_programacion || '').replace(/\s*\n\s*/g, ' · ').trim().substring(0, 300),
+  // Seguimiento deja el motivo en sus campos; Validación, en su observación
+  motivo: String(v.motivo_seguimiento || ultimaNota(v.obs_seguimiento) || ultimaNota(v.obs_validacion) || '').substring(0, 200),
+  ...extra.campos,
+});
+
+// Ventas CLARO (Fija y Móvil) de FUTURA de esos vendedores, por usuario o por
+// nombre completo. `vendedorUsuario` / `vendedorNombre`: de quién es cada una.
+async function ventasClaroDe(usuarios, nombres, limite = 200) {
+  const porNombre = [...new Set(nombres.map(n => String(n || '').trim().toUpperCase()).filter(n => n.split(/\s+/).length >= 2))];
+  if (!usuarios.length && !porNombre.length) return [];
+  const us = usuarios.length ? usuarios : ['#'];
+  const ns = porNombre.length ? porNombre : ['#'];
+  // Sin COALESCE entre tablas en el WHERE: ventas_movil tiene otra intercalación y MySQL lo rechaza
+  const consulta = (tabla, campos) => db.query(`
+    SELECT v.id, DATE_FORMAT(v.created_at, '%Y-%m-%d %H:%i') AS created_at, v.nombre, v.dni, v.distrito, v.estado, ${campos},
+           u.usuario AS vend_usuario, u.nombre AS vend_nombre, v.asesor_nombre
+      FROM ${tabla} v LEFT JOIN usuarios u ON u.id = v.asesor_id
+     WHERE LOWER(u.usuario) IN (?) OR UPPER(TRIM(u.nombre)) IN (?) OR (u.nombre IS NULL AND UPPER(TRIM(v.asesor_nombre)) IN (?))
+     ORDER BY v.id DESC LIMIT ?`, [us, ns, ns, limite]);
+  await asegurarTablaMovil();
+  const [[fija], [movil]] = await Promise.all([
+    consulta('ventas', 'v.paquete, v.claro_hogar, v.estado_grab, v.fecha_programada, v.obs_validacion, v.obs_programacion'),
+    consulta('ventas_movil', 'v.tipo_linea, v.plan, v.comentario'),
+  ]);
+  const de = v => ({ vendedorUsuario: String(v.vend_usuario || '').toLowerCase(), vendedorNombre: v.vend_nombre || v.asesor_nombre || '' });
+  return [
+    ...fija.map(v => filaVenta(v, 'CLARO', { origen: 'fu', campos: de(v) })),
+    ...movil.map(v => filaVenta(v, 'CLARO', { origen: 'movil', campos: {
+      ...de(v), servicio: 'MOVIL', paquete: `${v.tipo_linea} · Plan S/ ${v.plan}`,
+      estado: v.estado.replace(/ /g, '_'), nota: String(v.comentario || '').substring(0, 200), comentario: '',
+    } })),
+  ];
+}
+
+// Ventas que viven en Grupo Futura: WIN, Perú Fibra y las CLARO que todavía no
+// llegaron a FUTURA (se reintentan solas)
+const filasDelGrupo = ventas => ventas.flatMap(v => {
+  const operador = String(v.operador || '').toUpperCase();
+  if (operador !== 'CLARO') return [filaVenta(v, operador === 'PERU FIBRA' ? 'PERU FIBRA' : 'WIN', { origen: 'gf' })];
+  return v.futura_envio === 'enviada' ? [] : [filaVenta(v, 'CLARO', { origen: 'gf', campos: { estado: 'ENVIANDO', nota: 'Se está enviando.' } })];
+});
+
+// Equipos de campo a cargo de quien ingresó: los que dirige como supervisor y,
+// si es Jefe de Área o Jefe Comercial, los de los supervisores que le reportan.
+const nombrePlano = n => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase().replace(/\s+/g, ' ');
+async function equiposACargo(sesion) {
+  const [, sistema, id] = /^(fu|gf):(\d+)$/.exec(sesion.clave);
+  const nombre = nombrePlano(sesion.nombre);
+  const soyYo = p => Boolean(p) && (sistema === 'gf' ? Number(p.id) === Number(id) : nombre.includes(' ') && nombrePlano(p.nombre) === nombre);
+  const equipos = await equiposCampoGrupoFutura().catch(() => null);
+  return (equipos || []).filter(e => soyYo(e.lider) || soyYo(e.jefe_area) || soyYo(e.jefe_comercial)).map(e => e.equipo);
+}
+
+// POST /api/publico/ventas-equipo  Body: { sesion } → ventas de los vendedores
+// y supervisores de campo a cargo de quien ingresó (sin las suyas)
+const MAX_VENTAS_EQUIPO = 3000;
+router.post('/ventas-equipo', limiteLista, async (req, res) => {
+  try {
+    const sesion = leerSesion(req.body?.sesion);
+    if (!sesion) return res.status(401).json({ ok: false, mensaje: 'Tu sesión venció. Vuelve a ingresar.', sesionVencida: true });
+    const equipos = await equiposACargo(sesion);
+    if (!equipos.length) return res.status(403).json({ ok: false, mensaje: 'No tienes un equipo a cargo.' });
+    const vendedores = await vendedoresGrupoFutura();
+    if (!vendedores) return res.status(502).json({ ok: false, mensaje: 'No se pudo cargar tu equipo. Intenta de nuevo.' });
+    const yo = nombrePlano(sesion.nombre);
+    const miembros = vendedores.filter(x => equipos.includes(x.equipo) && sesion.clave !== `gf:${x.id}` && nombrePlano(x.nombre) !== yo);
+
+    // CLARO, de FUTURA
+    const porUsuario = new Map(miembros.filter(x => x.usuario).map(x => [String(x.usuario).trim().toLowerCase(), x]));
+    const porNombre = new Map(miembros.map(x => [nombrePlano(x.nombre), x]));
+    const conVendedor = (fila, x) => ({ ...fila, vendedor: String(x.nombre || '').trim(), equipo: x.equipo });
+    const claro = miembros.length ? await ventasClaroDe([...porUsuario.keys()], miembros.map(x => x.nombre), MAX_VENTAS_EQUIPO) : [];
+    const ventas = claro.flatMap(f => {
+      const x = porUsuario.get(f.vendedorUsuario) || porNombre.get(nombrePlano(f.vendedorNombre));
+      return x ? [conVendedor(f, x)] : [];
+    });
+
+    // WIN y Perú Fibra, de Grupo Futura: vendedor por vendedor, de a pocos
+    let fallo = false;
+    const cola = [...miembros];
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      for (let x = cola.shift(); x; x = cola.shift()) {
+        try {
+          const { res: r, data } = await llamarGrupoFutura('mis-ventas', { method: 'POST', body: JSON.stringify({ asesorId: x.id }) });
+          if (!r.ok || !data.ok) throw new Error(`HTTP ${r.status}`);
+          for (const f of filasDelGrupo(data.ventas || [])) ventas.push(conVendedor(f, x));
+        } catch (e) {
+          if (!fallo) console.warn('[publico/ventas-equipo] Grupo Futura:', e.message);
+          fallo = true;
+          cola.length = 0;
+        }
+      }
+    }));
+    ventas.sort((a, b) => b.fecha.localeCompare(a.fecha));
+    res.json({
+      ok: true, ventas: ventas.slice(0, MAX_VENTAS_EQUIPO),
+      miembros: miembros.map(x => ({ nombre: String(x.nombre || '').trim(), equipo: x.equipo })),
+      aviso: fallo ? 'No se pudieron cargar todas las ventas de WIN y Perú Fibra en este momento.' : '',
+    });
+  } catch (e) {
+    console.error('[publico/ventas-equipo] Error:', e.message);
+    res.status(500).json({ ok: false, mensaje: 'No se pudieron cargar las ventas de tu equipo. Intenta de nuevo.' });
+  }
+});
+
 // POST /api/publico/mis-ventas  Body: { sesion } → ventas WIN y CLARO de quien ingresó
 //   WIN   → Grupo Futura.   CLARO → FUTURA (donde avanza su estado).
 router.post('/mis-ventas', limiteLista, async (req, res) => {
@@ -419,63 +539,14 @@ router.post('/mis-ventas', limiteLista, async (req, res) => {
       }
     }
 
-    // FUTURA: las ventas CLARO del usuario con el mismo `usuario` (fecha en hora de Perú)
-    // El usuario de Grupo Futura puede no coincidir con el de FUTURA (ventas
-    // cargadas por Backoffice): también se buscan por el nombre completo.
-    let deFutura = [];
-    let deMovil = [];
+    // FUTURA: las ventas CLARO del usuario con el mismo `usuario`. El usuario de
+    // Grupo Futura puede no coincidir con el de FUTURA (ventas cargadas por
+    // Backoffice): también se buscan por el nombre completo.
     const usuarios = [...new Set([usuario, sesion.usuario].filter(Boolean).map(u => String(u).trim().toLowerCase()))];
-    const nombreAsesor = String(sesion.nombre || '').trim().toUpperCase();
-    const porNombre = nombreAsesor.split(/\s+/).length >= 2 ? nombreAsesor : '';
-    if (usuarios.length || porNombre) {
-      [deFutura] = await db.query(`
-        SELECT v.id, DATE_FORMAT(v.created_at, '%Y-%m-%d %H:%i') AS created_at,
-               v.nombre, v.dni, v.distrito, v.paquete, v.claro_hogar, v.estado, v.estado_grab,
-               v.fecha_programada, v.obs_validacion, v.obs_programacion
-          FROM ventas v LEFT JOIN usuarios u ON u.id = v.asesor_id
-         WHERE ${usuarios.length ? 'LOWER(u.usuario) IN (?) OR ' : ''}UPPER(TRIM(COALESCE(u.nombre, v.asesor_nombre))) = ?
-         ORDER BY v.id DESC LIMIT 200
-      `, usuarios.length ? [usuarios, porNombre || '#'] : [porNombre]);
-      // Sin COALESCE entre las dos tablas: tienen distinta intercalación y MySQL lo rechaza
-      await asegurarTablaMovil();
-      [deMovil] = await db.query(`
-        SELECT v.id, DATE_FORMAT(v.created_at, '%Y-%m-%d %H:%i') AS created_at,
-               v.nombre, v.dni, v.distrito, v.tipo_linea, v.plan, v.estado, v.comentario
-          FROM ventas_movil v LEFT JOIN usuarios u ON u.id = v.asesor_id
-         WHERE ${usuarios.length ? 'LOWER(u.usuario) IN (?) OR ' : ''}UPPER(TRIM(u.nombre)) = ? OR (u.id IS NULL AND UPPER(TRIM(v.asesor_nombre)) = ?)
-         ORDER BY v.id DESC LIMIT 200
-      `, [...(usuarios.length ? [usuarios] : []), porNombre || '#', porNombre || '#']);
-    }
-
-    const fila = (v, operador, extra = {}) => ({
-      clave: `${operador}-${extra.origen || 'x'}-${v.id}`,
-      operador,
-      fecha: String(v.created_at || '').replace('T', ' ').substring(0, 16),
-      cliente: v.nombre || '', dni: v.dni || '', distrito: v.distrito || '',
-      paquete: operador === 'CLARO' ? [v.claro_hogar, v.paquete].filter(Boolean).join(' · ') : (v.paquete || ''),
-      estado: String(v.estado || 'VENTA').toUpperCase(),
-      grabacion: String(v.estado_grab || '').toLowerCase(),
-      programada: v.fecha_programada ? String(v.fecha_programada).substring(0, 10) : '',
-      nota: ultimaNota(v.obs_validacion),
-      // Comentario de Programación (SEC, motivo de bloqueo...) para que el vendedor haga seguimiento
-      comentario: String(v.obs_programacion || '').replace(/\s*\n\s*/g, ' · ').trim().substring(0, 300),
-      // Seguimiento deja el motivo en sus campos; Validación, en su observación
-      motivo: String(v.motivo_seguimiento || ultimaNota(v.obs_seguimiento) || ultimaNota(v.obs_validacion) || '').substring(0, 200),
-      ...extra.campos,
-    });
-    const ventas = [
-      ...deFutura.map(v => fila(v, 'CLARO', { origen: 'fu' })),
-      ...deMovil.map(v => fila(v, 'CLARO', { origen: 'movil', campos: {
-        servicio: 'MOVIL', paquete: `${v.tipo_linea} · Plan S/ ${v.plan}`,
-        estado: v.estado.replace(/ /g, '_'), nota: String(v.comentario || '').substring(0, 200),
-      } })),
-      ...delGrupo.filter(v => String(v.operador || '').toUpperCase() !== 'CLARO')
-        .map(v => fila(v, String(v.operador || '').toUpperCase() === 'PERU FIBRA' ? 'PERU FIBRA' : 'WIN', { origen: 'gf' })),
-      // CLARO que todavía no llegó a FUTURA (se reintenta sola)
-      ...delGrupo.filter(v => String(v.operador || '').toUpperCase() === 'CLARO' && v.futura_envio !== 'enviada')
-        .map(v => fila(v, 'CLARO', { origen: 'gf', campos: { estado: 'ENVIANDO', nota: 'Se está enviando.' } })),
-    ].sort((a, b) => b.fecha.localeCompare(a.fecha));
-    res.json({ ok: true, ventas, aviso: avisoGrupo ? 'No se pudieron cargar las ventas de WIN y Perú Fibra en este momento.' : '' });
+    const ventas = [...await ventasClaroDe(usuarios, [sesion.nombre]), ...filasDelGrupo(delGrupo)]
+      .sort((a, b) => b.fecha.localeCompare(a.fecha));
+    const equipos = await equiposACargo(sesion);
+    res.json({ ok: true, ventas, lider: equipos.length > 0, aviso: avisoGrupo ? 'No se pudieron cargar las ventas de WIN y Perú Fibra en este momento.' : '' });
   } catch (e) {
     console.error('[publico/mis-ventas] Error:', e.message);
     res.status(500).json({ ok: false, mensaje: 'No se pudieron cargar tus ventas. Intenta de nuevo.' });

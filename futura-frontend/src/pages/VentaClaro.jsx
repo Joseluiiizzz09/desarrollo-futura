@@ -451,11 +451,17 @@ function RangoDias({ desde, hasta, max, onChange }) {
   )
 }
 
-function MisVentas({ ventas, cargando, error, aviso, filtro, setFiltro, onRecargar, onVolver }) {
+const VENTAS_POR_TANDA = 50
+function MisVentas({ ventas, cargando, error, aviso, filtro, setFiltro, onRecargar, onVolver, lider, deEquipo, setDeEquipo, miembros }) {
+  const [quien, setQuien] = useState('') // '' = todos | 'e:equipo' | 'v:vendedor'
+  const [visibles, setVisibles] = useState(VENTAS_POR_TANDA)
   const [rango, setRango] = useState({ desde: '', hasta: '' }) // yyyy-mm-dd; vacío = todos los días
   const hoy = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })()
   const enRango = f => !rango.desde || (rango.hasta ? f >= rango.desde && f <= rango.hasta : f === rango.desde)
-  const delDia = (ventas || []).filter(v => enRango(String(v.fecha || '').slice(0, 10)))
+  useEffect(() => { setVisibles(VENTAS_POR_TANDA) }, [filtro, quien, rango, deEquipo])
+  const equipos = [...new Set(miembros.map(m => m.equipo))].sort()
+  const delDia = (ventas || []).filter(v => enRango(String(v.fecha || '').slice(0, 10))
+    && (!deEquipo || !quien || quien === `e:${v.equipo}` || quien === `v:${v.vendedor}`))
   const soloHoy = rango.desde === hoy && (rango.hasta === hoy || !rango.hasta)
   const lista = delDia.filter(v => filtro === 'TODAS' || v.operador === filtro)
   const cuenta = op => delDia.filter(v => op === 'TODAS' || v.operador === op).length
@@ -467,8 +473,28 @@ function MisVentas({ ventas, cargando, error, aviso, filtro, setFiltro, onRecarg
       </button>
       <div className="vc-card-cab">
         <div className="vc-icono">MV</div>
-        <div><h2>Mis ventas</h2><p className="vc-ayuda">Tus ventas de WIN, Claro y Perú Fibra, con su estado.</p></div>
+        <div><h2>{deEquipo ? 'Ventas de mi equipo' : 'Mis ventas'}</h2><p className="vc-ayuda">{deEquipo ? 'Ventas de tus vendedores y supervisores de campo, con su estado.' : 'Tus ventas de WIN, Claro y Perú Fibra, con su estado.'}</p></div>
       </div>
+      {lider && (
+        <div className="vc-mv-filtros">
+          <button className={'vc-mv-filtro' + (deEquipo ? '' : ' sel')} aria-pressed={!deEquipo} onClick={() => setDeEquipo(false)}>Mis ventas</button>
+          <button className={'vc-mv-filtro' + (deEquipo ? ' sel' : '')} aria-pressed={deEquipo} onClick={() => setDeEquipo(true)}>Mi equipo</button>
+        </div>
+      )}
+      {deEquipo && miembros.length > 0 && (
+        <div className="vc-campo">
+          <label htmlFor="vc-mv-quien">Vendedor</label>
+          <select id="vc-mv-quien" value={quien} onChange={e => setQuien(e.target.value)}>
+            <option value="">Todo mi equipo ({miembros.length})</option>
+            {equipos.map(eq => (
+              <optgroup key={eq} label={eq}>
+                {equipos.length > 1 && <option value={`e:${eq}`}>Todo {eq}</option>}
+                {miembros.filter(m => m.equipo === eq).map(m => <option key={m.nombre} value={`v:${m.nombre}`}>{m.nombre}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="vc-mv-dia">
         <label>Ver por fechas</label>
         <div className="vc-mv-dia-fila">
@@ -488,10 +514,10 @@ function MisVentas({ ventas, cargando, error, aviso, filtro, setFiltro, onRecarg
       {error ? (
         <div className="vc-error">{error}<div style={{ marginTop: 10 }}><button className="vc-btn vc-btn-pri" onClick={onRecargar}>Intentar de nuevo</button></div></div>
       ) : cargando || !ventas ? (
-        <p className="vc-ayuda" style={{ margin: '10px 0 16px' }}>Cargando tus ventas…</p>
+        <p className="vc-ayuda" style={{ margin: '10px 0 16px' }}>{deEquipo ? 'Cargando las ventas de tu equipo…' : 'Cargando tus ventas…'}</p>
       ) : !lista.length ? (
-        <p className="vc-ayuda" style={{ margin: '10px 0 16px' }}>{!ventas.length ? 'Todavía no tienes ventas registradas.' : rango.desde ? 'No tienes ventas en esas fechas.' : 'No tienes ventas de este operador.'}</p>
-      ) : lista.map(v => {
+        <p className="vc-ayuda" style={{ margin: '10px 0 16px' }}>{deEquipo ? (ventas.length ? 'No hay ventas con esos filtros.' : 'Tu equipo todavía no tiene ventas registradas.') : !ventas.length ? 'Todavía no tienes ventas registradas.' : rango.desde ? 'No tienes ventas en esas fechas.' : 'No tienes ventas de este operador.'}</p>
+      ) : lista.slice(0, visibles).map(v => {
         const e = estadoParaVendedor(v)
         return (
           <div className="vc-mv" key={v.clave}>
@@ -501,6 +527,7 @@ function MisVentas({ ventas, cargando, error, aviso, filtro, setFiltro, onRecarg
               {v.servicio === 'MOVIL' && <span className="vc-chip movil"><IconoServicio tipo="MOVIL" size={18} /> Móvil</span>}
               <span className="vc-mv-estado" style={{ background: e.bg, color: e.color }}>{e.texto}</span>
             </div>
+            {deEquipo && <div className="vc-mv-dato"><b>Vendedor:</b> {v.vendedor}{equipos.length > 1 ? ` · ${v.equipo}` : ''}</div>}
             <div className="vc-mv-dato"><b>Fecha:</b> {v.fecha || '—'}{v.dni ? <> · <b>Doc.:</b> {v.dni}</> : null}</div>
             {v.paquete && <div className="vc-mv-dato"><b>Paquete:</b> {v.paquete}</div>}
             {v.distrito && <div className="vc-mv-dato"><b>Distrito:</b> {v.distrito}</div>}
@@ -511,6 +538,9 @@ function MisVentas({ ventas, cargando, error, aviso, filtro, setFiltro, onRecarg
           </div>
         )
       })}
+      {!error && !cargando && lista.length > visibles && (
+        <button className="vc-btn vc-btn-sec" style={{ width: '100%' }} onClick={() => setVisibles(n => n + VENTAS_POR_TANDA)}>Ver más ({lista.length - visibles})</button>
+      )}
       <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
         <button className="vc-btn vc-btn-sec" style={{ flex: 1 }} onClick={onRecargar} disabled={cargando}>Actualizar</button>
         <button className="vc-btn vc-btn-pri" style={{ flex: 1 }} onClick={onVolver}>Registrar venta</button>
@@ -533,6 +563,10 @@ export default function VentaClaro() {
   const [errorMis, setErrorMis] = useState('')
   const [avisoMis, setAvisoMis] = useState('')
   const [filtroMis, setFiltroMis] = useState('TODAS')
+  // Jefes y supervisores de campo: también ven las ventas de su equipo
+  const [lider, setLider] = useState(false)
+  const [deEquipo, setDeEquipo] = useState(false)
+  const [miembros, setMiembros] = useState([])
   const [paso, setPaso] = useState(() => (leerSesionGuardada() ? (leerBorrador()?.paso ?? P.OPERADOR) : P.NOMBRE))
   // Cada venta empieza en blanco: no se guarda nada de la venta anterior
   const [f, setF] = useState(() => ({ ...VACIO, ...(leerBorrador()?.f || {}) }))
@@ -663,12 +697,12 @@ export default function VentaClaro() {
     }
   }
 
-  async function cargarMisVentas() {
+  async function cargarMisVentas(equipo = deEquipo) {
     if (cargandoMis) return
     setCargandoMis(true)
     setErrorMis('')
     try {
-      const r = await fetch(`${API}/publico/mis-ventas`, {
+      const r = await fetch(`${API}/publico/${equipo ? 'ventas-equipo' : 'mis-ventas'}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sesion: vendedor?.sesion }),
       })
@@ -676,6 +710,8 @@ export default function VentaClaro() {
       if (d.sesionVencida) { salir(); setErrorIngreso('Tu sesión venció. Vuelve a ingresar.'); return }
       if (!r.ok || !d.ok) throw new Error(d.mensaje || 'No se pudieron cargar tus ventas.')
       setMisVentas(d.ventas || [])
+      if (equipo) setMiembros(d.miembros || [])
+      else setLider(Boolean(d.lider))
       setAvisoMis(d.aviso || '')
     } catch (e) {
       setErrorMis(e.message === 'Failed to fetch' ? 'No hay conexión a internet. Revisa tu señal e intenta de nuevo.' : e.message)
@@ -683,10 +719,18 @@ export default function VentaClaro() {
       setCargandoMis(false)
     }
   }
+  function verEquipo(si) {
+    if (cargandoMis || si === deEquipo) return
+    setDeEquipo(si)
+    setMisVentas(null)
+    setAvisoMis('')
+    cargarMisVentas(si)
+  }
   function abrirMisVentas() {
     setVista('misventas')
     window.scrollTo(0, 0)
-    cargarMisVentas()
+    if (deEquipo) { setDeEquipo(false); setMisVentas(null) }
+    cargarMisVentas(false)
   }
 
   function salir(conservarVenta = false) {
@@ -694,6 +738,9 @@ export default function VentaClaro() {
     setVista('venta')
     setEligiendoServicio(false)
     setMisVentas(null)
+    setLider(false)
+    setDeEquipo(false)
+    setMiembros([])
     guardar(CLAVE_SESION, null)
     setVendedor(null)
     setUsuario('')
@@ -937,7 +984,8 @@ export default function VentaClaro() {
       <div className="vc-main">
         {vista === 'misventas' && vendedor ? (
           <MisVentas ventas={misVentas} cargando={cargandoMis} error={errorMis} aviso={avisoMis}
-            filtro={filtroMis} setFiltro={setFiltroMis} onRecargar={cargarMisVentas} onVolver={() => setVista('venta')} />
+            filtro={filtroMis} setFiltro={setFiltroMis} onRecargar={() => cargarMisVentas()}
+            lider={lider} deEquipo={deEquipo} setDeEquipo={verEquipo} miembros={miembros} onVolver={() => setVista('venta')} />
         ) : listo ? (
           <div className="vc-card vc-ok">
             <div className="icono">✓</div>

@@ -105,4 +105,4 @@ function iniciarSalasGrupoFutura() {
   setInterval(completarSalasGrupoFutura, CADA_MS).unref?.();
 }
 
-module.exports = { completarSalasGrupoFutura, iniciarSalasGrupoFutura, equiposCampoGrupoFutura };
+module.exports = { completarSalasGrupoFutura, iniciarSalasGrupoFutura, equiposCampoGrupoFutura, vendedoresGrupoFutura };
