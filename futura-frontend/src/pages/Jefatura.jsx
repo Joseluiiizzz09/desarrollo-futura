@@ -537,6 +537,10 @@ export default function Jefatura() {
   const [seccion, setSeccion] = useState(() => {
     try { const g = sessionStorage.getItem(JEF_APARTADO_KEY); return g && g !== 'crm' ? g : 'dashboard' } catch { return 'dashboard' }
   })
+  // Servicio: FIJA (hogar) o MÓVIL. Las secciones de móvil empiezan con "movil-";
+  // al volver a Fija se abre la última sección que se estaba viendo.
+  const esMovil = seccion.startsWith('movil-')
+  const ultimaFijaRef = useRef(esMovil ? 'dashboard' : seccion)
   // El panel se conserva montado después de abrirlo por primera vez para no
   // reiniciar las conversaciones al alternar entre apartados.
   const [whatsappMontado, setWhatsappMontado] = useState(() => seccion === 'whatsapp')
@@ -1325,6 +1329,7 @@ export default function Jefatura() {
 
   /* ── navegación ── */
   function irSeccion(id) {
+    if (!id.startsWith('movil-')) ultimaFijaRef.current = id
     setSeccion(id)
     setMenuMovilAbierto(false)
     try { sessionStorage.setItem(JEF_APARTADO_KEY, id) } catch {}
@@ -2365,6 +2370,15 @@ export default function Jefatura() {
       <div className="app-layout">
         {/* SIDEBAR */}
         <aside id="jefatura-sidebar" className={`sidebar${menuMovilAbierto ? ' open' : ''}`}>
+          <div className="servicio-selector" role="group" aria-label="Servicio">
+            <button type="button" className={esMovil ? '' : 'active'} aria-pressed={!esMovil} onClick={() => { if (esMovil) irSeccion(ultimaFijaRef.current) }}>Fija</button>
+            <button type="button" className={esMovil ? 'active' : ''} aria-pressed={esMovil} onClick={() => { if (!esMovil) irSeccion('movil-ventas') }}>Móvil</button>
+          </div>
+          {esMovil ? <>
+          <div className="sidebar-sep">Operaciones</div>
+          <button className={`nav-btn${seccion==='movil-ventas'?' active':''}`} onClick={()=>irSeccion('movil-ventas')}><span className="nav-dot"></span> Ventas generales</button>
+          <button className={`nav-btn${seccion==='movil-seguimiento'?' active':''}`} onClick={()=>irSeccion('movil-seguimiento')}><span className="nav-dot"></span> Seguimiento</button>
+          </> : <>
           <div className="sidebar-sep">General</div>
           <button className={`nav-btn${seccion==='dashboard'?'   active':''}`} onClick={()=>irSeccion('dashboard')}><span className="nav-dot"></span> Dashboard</button>
           <button className={`nav-btn${seccion==='accesos'?'     active':''}`} onClick={()=>irSeccion('accesos')}><span className="nav-dot"></span> Accesos directos</button>
@@ -2382,6 +2396,7 @@ export default function Jefatura() {
           <div className="sidebar-sep">Sistema</div>
           <button className={`nav-btn${seccion==='logs'?'       active':''}`} onClick={()=>irSeccion('logs')}><span className="nav-dot"></span> Logs de actividad</button>
           <button className={`nav-btn${seccion==='eliminaciones'?' active':''}`} onClick={()=>irSeccion('eliminaciones')}><span className="nav-dot"></span> Eliminaciones generales</button>
+          </>}
         </aside>
 
         {menuMovilAbierto && (
@@ -3120,6 +3135,16 @@ export default function Jefatura() {
                 </div>
               </>
             )}
+          </section>
+
+          {/* ===== MÓVIL (aún sin ventas: entrarán desde el formulario VEXA) ===== */}
+          <section className={`section${seccion==='movil-ventas'?' active':''}`}>
+            <div className="sec-header"><div><h2>Ventas generales · Móvil</h2><p>Ventas del servicio móvil</p></div></div>
+            <div className="movil-vacio">Todavía no hay ventas móviles.</div>
+          </section>
+          <section className={`section${seccion==='movil-seguimiento'?' active':''}`}>
+            <div className="sec-header"><div><h2>Seguimiento · Móvil</h2><p>Estado de las ventas del servicio móvil</p></div></div>
+            <div className="movil-vacio">Todavía no hay ventas móviles en seguimiento.</div>
           </section>
 
           {/* ===== VENTAS GENERALES ===== */}
