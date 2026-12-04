@@ -176,7 +176,8 @@ router.patch('/venta/:id/datos', async (req, res) => {
 });
 
 // ── Reasignar ───────────────────────────────────────
-// Body: { usuario, nombre, equipo } del vendedor de Grupo Futura. Si en FUTURA
+// Body: { usuario, nombre, equipo, mantenerEquipo } del vendedor de Grupo Futura
+// (mantenerEquipo: la venta no cambia de equipo). Si en FUTURA
 // existe un usuario con el mismo `usuario`, queda como asesor_id; si no, la
 // venta queda a su nombre (igual que al registrarla desde Grupo Futura).
 router.patch('/venta/:id/asesor', async (req, res) => {
@@ -193,8 +194,13 @@ router.patch('/venta/:id/asesor', async (req, res) => {
     const [us] = usuario ? await conn.query('SELECT id, nombre, sala FROM usuarios WHERE usuario = ? LIMIT 1', [usuario]) : [[]];
     const dueno = us[0] || null;
     const nuevoNombre = dueno?.nombre || nombre;
+    let sala = dueno?.sala || equipo;
+    if (req.body?.mantenerEquipo === true) {
+      const [ant] = r[0].asesor_id ? await conn.query('SELECT sala FROM usuarios WHERE id = ? LIMIT 1', [r[0].asesor_id]) : [[]];
+      sala = r[0].sala_atribucion || ant[0]?.sala || sala;
+    }
     await conn.query('UPDATE ventas SET asesor_id = ?, asesor_nombre = ?, sala_atribucion = ? WHERE id = ?',
-      [dueno?.id || null, nuevoNombre, dueno?.sala || equipo, id]);
+      [dueno?.id || null, nuevoNombre, sala, id]);
     await historial(conn, id, actorDe(req), {
       tipo: 'REASIGNACION', campo: 'asesor_nombre', etiqueta: 'Vendedor',
       valorAnterior: r[0].asesor_nombre, valorNuevo: nuevoNombre, descripcion: 'Reasignada desde Grupo Futura.',
