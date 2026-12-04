@@ -49,4 +49,33 @@ router.patch('/:id', auth(['jefatura']), async (req, res) => {
   }
 });
 
+// DELETE /api/ventas-movil/:id — la copia queda en Eliminaciones generales (se puede restablecer)
+router.delete('/:id', auth(['jefatura']), async (req, res) => {
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [filas] = await conn.query('SELECT * FROM ventas_movil WHERE id = ? FOR UPDATE', [Number(req.params.id) || 0]);
+    const venta = filas[0];
+    if (!venta) {
+      await conn.rollback();
+      return res.status(404).json({ ok: false, mensaje: 'Venta no encontrada' });
+    }
+    await conn.query(
+      `INSERT INTO eliminaciones (actor_id, actor_nombre, actor_cargo, tipo, registro_id, detalle, snapshot_json)
+       VALUES (?, ?, ?, 'VENTA_MOVIL', ?, ?, ?)`,
+      [req.user.id, req.user.nombre || 'Jefatura', req.user.cargo || '', String(venta.id),
+        `${venta.nombre} · ${venta.tipo_doc} ${venta.dni} · Asesor ${venta.asesor_nombre || '—'}`, JSON.stringify(venta)]
+    );
+    await conn.query('DELETE FROM ventas_movil WHERE id = ?', [venta.id]);
+    await conn.commit();
+    res.json({ ok: true });
+  } catch (e) {
+    await conn.rollback().catch(() => {});
+    console.error('[DELETE /ventas-movil]', e.message || e);
+    res.status(500).json({ ok: false, mensaje: 'Error al eliminar la venta' });
+  } finally {
+    conn.release();
+  }
+});
+
 module.exports = router;

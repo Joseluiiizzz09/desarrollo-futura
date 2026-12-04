@@ -125,6 +125,11 @@ body {
 .movil-estado.k-red { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
 .movil-comentario { width: 240px; padding: 6px 9px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; font: inherit; font-size: 11px; color: var(--dark); }
 .movil-ver { padding: 6px 12px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: var(--dark); font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.jef-root .movil-tabla thead th:last-child, .movil-tabla td:last-child:not(.tabla-empty) { position: sticky; right: 0; z-index: 1; box-shadow: -1px 0 0 #e5e7eb; }
+.movil-tabla td:last-child:not(.tabla-empty) { background: #fff; }
+.jef-root .movil-tabla thead th:last-child { z-index: 3; background: #111827; }
+.movil-ver.borrar { margin-left: 6px; border-color: #fecaca; color: #b91c1c; }
+.movil-ver.borrar:hover { background: #fef2f2; }
 .movil-ver:disabled { opacity: .4; cursor: default; }
 .movil-paginas { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 10px 16px; font-size: 11px; color: #6b7280; }
 .movil-modal .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 0 12px; margin-bottom: 14px; border-bottom: 1px solid #e5e7eb; }

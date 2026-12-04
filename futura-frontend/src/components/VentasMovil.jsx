@@ -135,6 +135,21 @@ export default function VentasMovil({ vista }) {
     return fallo
   }
 
+  async function eliminar(v) {
+    if (!window.confirm(`¿Eliminar la venta de ${v.nombre}?
+
+Se podrá restablecer desde Eliminaciones generales.`)) return
+    try {
+      const r = await fetch(`${API}/ventas-movil/${v.id}`, { method: 'DELETE', headers: ncHeaders() })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok || !d.ok) throw new Error(d.mensaje || 'Intenta de nuevo.')
+    } catch (e) {
+      window.alert('No se pudo eliminar. ' + (e.message === 'Failed to fetch' ? 'Revisa tu conexión.' : e.message))
+    }
+    firma.current = ''
+    cargar()
+  }
+
   const todas = ventas || []
   const b = busqueda.trim().toLowerCase()
   const filtradas = todas.filter(v => (!estado || v.estado === estado)
@@ -143,7 +158,7 @@ export default function VentasMovil({ vista }) {
   const pag = Math.min(pagina, paginas)
   const visibles = filtradas.slice((pag - 1) * POR_PAGINA, pag * POR_PAGINA)
   const columnas = ['Fecha', 'Cliente', 'Documento', 'Teléfono', 'Vendedor', 'Tipo de línea', 'Número a portar', 'Plan',
-    ...(esSeguimiento ? ['Estado', 'SEC', 'Fecha programada', 'Comentario'] : ['Modalidad', 'Operador cedente', 'Método de pago', 'Distrito', 'Estado']), 'Detalle']
+    ...(esSeguimiento ? ['Estado', 'SEC', 'Fecha programada', 'Comentario'] : ['Modalidad', 'Operador cedente', 'Método de pago', 'Distrito', 'Estado']), 'Acciones']
 
   return (
     <>
@@ -169,7 +184,7 @@ export default function VentasMovil({ vista }) {
           <input className="tabla-search" value={busqueda} onChange={e => { setBusqueda(e.target.value); setPagina(1) }} placeholder="Buscar cliente, documento..." aria-label="Buscar" />
         </div>
         <div style={{ overflowX: 'auto' }}>
-          <table className="tabla">
+          <table className="tabla movil-tabla">
             <thead><tr>{columnas.map(c => <th key={c}>{c}</th>)}</tr></thead>
             <tbody>
               {!visibles.length ? (
@@ -199,7 +214,10 @@ export default function VentasMovil({ vista }) {
                     <td>{v.distrito}</td>
                     <td><span className={`movil-estado ${COLOR[v.estado] || ''}`}>{v.estado}</span></td>
                   </>}
-                  <td><button type="button" className="movil-ver" onClick={() => setDetalle(v)}>Ver</button></td>
+                  <td style={{ maxWidth: 'none', whiteSpace: 'nowrap' }}>
+                    <button type="button" className="movil-ver" onClick={() => setDetalle(v)}>Ver</button>
+                    {!esSeguimiento && <button type="button" className="movil-ver borrar" onClick={() => eliminar(v)}>Eliminar</button>}
+                  </td>
                 </tr>
               ))}
             </tbody>

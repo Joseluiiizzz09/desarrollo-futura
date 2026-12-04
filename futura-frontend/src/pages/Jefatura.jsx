@@ -447,9 +447,11 @@ function snapshotEliminado(item) {
   try { return JSON.parse(item.snapshot_json) } catch { return null }
 }
 
+const esVentaEliminada = item => ['VENTA', 'VENTA_MOVIL'].includes(item?.tipo)
 function etiquetaTipoEliminacion(tipo) {
   return ({
     VENTA: 'Venta',
+    VENTA_MOVIL: 'Venta móvil',
     POSTULANTE: 'Postulante',
     NUMERO_BACKDATA: 'Número Back Data',
     NUMERO_RECLUTAMIENTO: 'Número Reclutamiento',
@@ -1185,7 +1187,7 @@ export default function Jefatura() {
   }
 
   async function restablecerRegistroEliminacion(item) {
-    if (!item?.id || item.tipo !== 'VENTA' || item.restored_at || eliminacionRestaurandoId !== null) return
+    if (!item?.id || !esVentaEliminada(item) || item.restored_at || eliminacionRestaurandoId !== null) return
     if (!window.confirm(`¿Restablecer la venta ${item.registro_id}?\n\nLa venta volverá a aparecer en el sistema con sus datos originales.`)) return
     setEliminacionRestaurandoId(item.id)
     try {
@@ -3733,7 +3735,7 @@ export default function Jefatura() {
                             >
                               Ver detalle
                             </button>
-                            {item.tipo === 'VENTA' && (
+                            {esVentaEliminada(item) && (
                               <button
                                 type="button"
                                 className="venta-action-btn edit"
@@ -3830,7 +3832,7 @@ export default function Jefatura() {
               </div>
               <div className="modal-footer">
                 <button className="btn-cancelar-m" onClick={()=>setDetalleEliminacion(null)}>Cerrar</button>
-                {detalleEliminacion.tipo === 'VENTA' && (
+                {esVentaEliminada(detalleEliminacion) && (
                   <button
                     className="btn-guardar-m"
                     disabled={Boolean(detalleEliminacion.restored_at) || eliminacionRestaurandoId !== null}

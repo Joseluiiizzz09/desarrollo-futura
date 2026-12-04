@@ -37,7 +37,8 @@ router.post('/:id/restablecer', auth(['jefatura']), async (req, res) => {
       await conn.rollback();
       return res.status(404).json({ ok: false, mensaje: 'Registro de eliminación no encontrado' });
     }
-    if (eliminacion.tipo !== 'VENTA') {
+    const tabla = { VENTA: 'ventas', VENTA_MOVIL: 'ventas_movil' }[eliminacion.tipo];
+    if (!tabla) {
       await conn.rollback();
       return res.status(400).json({ ok: false, mensaje: 'Este tipo de registro todavía no admite restauración' });
     }
@@ -57,13 +58,13 @@ router.post('/:id/restablecer', auth(['jefatura']), async (req, res) => {
       await conn.rollback();
       return res.status(422).json({ ok: false, mensaje: 'La copia no contiene un ID de venta válido' });
     }
-    const [existentes] = await conn.query(`SELECT id FROM ventas WHERE id = ? LIMIT 1`, [ventaId]);
+    const [existentes] = await conn.query(`SELECT id FROM ${tabla} WHERE id = ? LIMIT 1`, [ventaId]);
     if (existentes.length) {
       await conn.rollback();
       return res.status(409).json({ ok: false, mensaje: 'La venta ya existe y no se sobrescribió' });
     }
 
-    const [columnasDb] = await conn.query(`SHOW COLUMNS FROM ventas`);
+    const [columnasDb] = await conn.query(`SHOW COLUMNS FROM ${tabla}`);
     const permitidas = new Set(columnasDb.map(col => col.Field));
     const columnas = Object.keys(snapshot).filter(campo => permitidas.has(campo));
     if (!columnas.includes('id')) columnas.unshift('id');
@@ -76,7 +77,7 @@ router.post('/:id/restablecer', auth(['jefatura']), async (req, res) => {
     const valores = columnas.map(campo => fila[campo] === undefined ? null : fila[campo]);
     const marcadores = columnas.map(() => '?').join(', ');
     const nombres = columnas.map(campo => `\`${campo}\``).join(', ');
-    await conn.query(`INSERT INTO ventas (${nombres}) VALUES (${marcadores})`, valores);
+    await conn.query(`INSERT INTO ${tabla} (${nombres}) VALUES (${marcadores})`, valores);
 
     await conn.query(
       `UPDATE eliminaciones
