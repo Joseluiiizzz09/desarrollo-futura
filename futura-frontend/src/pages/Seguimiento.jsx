@@ -717,13 +717,14 @@ export default function Seguimiento() {
                   <th className="th-hogar">CLARO HOGAR</th>
                   <th className="th-olt">OLT</th>
                   <th className="th-plan">PLAN</th>
+                  <th className="th-plan">TIPO DE OFERTA</th>
                   <th className="th-codigo">TEL. CONT.</th>
                   <th className="th-motivo">MOTIVO</th>
                 </tr>
               </thead>
               <tbody>
                 {ventasPag.length === 0 ? (
-                  <tr><td colSpan="20" style={{ textAlign: 'center', color: '#9ca3af', padding: '36px', fontSize: '13px' }}>Sin registros.</td></tr>
+                  <tr><td colSpan="21" style={{ textAlign: 'center', color: '#9ca3af', padding: '36px', fontSize: '13px' }}>Sin registros.</td></tr>
                 ) : ventasPag.map(v => {
                   const est     = estadoObj(v._estadoSeg)
                   const motCls  = motivoBadgeCls(v._motivoRech)
@@ -794,6 +795,7 @@ export default function Seguimiento() {
                       <td style={{ fontSize: '10px' }}>{v.claro_hogar || '--'}</td>
                       <td style={{ fontSize: '10px' }}>{v.tecnologia || '--'}</td>
                       <td className="td-wrap" style={{ fontSize: '10px' }}>{v.paquete || '--'}</td>
+                      <td className="td-wrap" style={{ fontSize: '10px' }}>{v.tipo_oferta || '--'}</td>
                       <td style={{ fontFamily: 'monospace', fontSize: '10px' }}><ValorConAlerta tipo="tel" valor={v.telefonoContacto} vacio="--" /></td>
                       <td>
                         {motCls

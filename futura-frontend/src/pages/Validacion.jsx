@@ -584,6 +584,7 @@ export default function Validacion() {
                   <th className="th-claro">CLARO HOGAR</th>
                   <th className="th-tec">TECNOLOGÍA</th>
                   <th className="th-paquete">PAQUETE</th>
+                  <th className="th-paquete">TIPO DE OFERTA</th>
                   <th className="th-full">FULL CLARO</th>
                   <th className="th-num">DECOS</th>
                   <th className="th-num">MESH</th>
@@ -595,7 +596,7 @@ export default function Validacion() {
               </thead>
               <tbody>
                 {paginaVentas.length === 0
-                  ? <tr className="tabla-empty"><td colSpan={26}>Sin registros.</td></tr>
+                  ? <tr className="tabla-empty"><td colSpan={27}>Sin registros.</td></tr>
                   : paginaVentas.map(v => {
                       const mostrar  = v.estadoVal
                       const eObj     = estadoObj(mostrar)
@@ -661,6 +662,7 @@ export default function Validacion() {
                           <td className="td-wrap" style={{fontSize:10}}>{v.claro_hogar||'—'}</td>
                           <td>{v.tecnologia||'—'}</td>
                           <td className="td-wrap" style={{fontSize:10}}>{v.paquete||'—'}</td>
+                          <td className="td-wrap" style={{fontSize:10}}>{v.tipo_oferta||'—'}</td>
                           <td style={{textAlign:'center'}}>{v.full_claro||'—'}</td>
                           <td style={{textAlign:'center'}}>{v.cant_decos??'—'}</td>
                           <td style={{textAlign:'center'}}>{v.cant_mesh??'—'}</td>

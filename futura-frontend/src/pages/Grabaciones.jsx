@@ -762,6 +762,7 @@ export default function Grabaciones() {
                 <col style={{width:115}} />
                 <col style={{width:180}} />
                 <col style={{width:75}} />
+                <col style={{width:150}} />
                 <col style={{width:180}} />
                 <col style={{width:150}} />
                 <col style={{width:120}} />
@@ -782,6 +783,7 @@ export default function Grabaciones() {
                   <th>DISTRITO</th>
                   <th>DIRECCIÓN</th>
                   <th>SALA</th>
+                  <th>TIPO DE OFERTA</th>
                   <th>EMAIL</th>
                   <th>VENDEDOR</th>
                   <th>SUPERVISOR</th>
@@ -791,7 +793,7 @@ export default function Grabaciones() {
               </thead>
               <tbody>
                 {paginaVentas.length === 0
-                  ? <tr><td colSpan={17} className="tabla-empty">{tabActiva==='hoy'?'No hay ventas validadas para hoy.':'No hay ventas pendientes.'}</td></tr>
+                  ? <tr><td colSpan={18} className="tabla-empty">{tabActiva==='hoy'?'No hay ventas validadas para hoy.':'No hay ventas pendientes.'}</td></tr>
                   : paginaVentas.map(v => {
                       const esAnterior = v._fechaGrab < hoy
                       const tieneAudio = !!v._grabAudio
@@ -855,6 +857,7 @@ export default function Grabaciones() {
                           <td>{v.distrito||'—'}</td>
                           <td className="grab-texto-ajustable" title={v.direccion||''}>{v.direccion||'—'}</td>
                           <td style={{fontWeight:600}}>{v.sala||'—'}</td>
+                          <td>{v.tipo_oferta||'—'}</td>
                           <td className="grab-texto-ajustable" title={v.email||''}>{v.email||'—'}</td>
                           <td style={{fontWeight:600,color:'#7C3AED'}}>{v.vendedor||'—'}</td>
                           <td style={{fontSize:11}}>{v.supervisor||'—'}</td>

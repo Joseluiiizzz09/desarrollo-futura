@@ -795,8 +795,8 @@ body{
 /* Posición de columnas de Ventas validadas: acciones en una sola fila,
    seguidas por estado, fecha y datos, como en la referencia. */
 .grabaciones-ventas-tabla {
-  width: 2340px !important;
-  min-width: 2340px !important;
+  width: 2490px !important;
+  min-width: 2490px !important;
   table-layout: fixed !important;
 }
 

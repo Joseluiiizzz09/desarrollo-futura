@@ -471,6 +471,7 @@ export default function SupGrabaciones() {
                   <th style={{ minWidth: '190px' }}>EMAIL</th>
                   <th style={{ minWidth: '130px' }}>VENDEDOR</th>
                   <th style={{ minWidth: '90px' }}>SALA</th>
+                  <th style={{ minWidth: '150px' }}>TIPO DE OFERTA</th>
                   <th style={{ minWidth: '110px' }}>SUPERVISOR</th>
                   <th style={{ minWidth: '150px' }}>ARCHIVO AUDIO</th>
                   <th style={{ minWidth: '180px' }}>OBS. PROGRAMACIÓN</th>
@@ -478,7 +479,7 @@ export default function SupGrabaciones() {
               </thead>
               <tbody>
                 {ventasPag.length === 0 ? (
-                  <tr><td colSpan="16" className="tabla-empty">Sin ventas grabadas para revisar.</td></tr>
+                  <tr><td colSpan="17" className="tabla-empty">Sin ventas grabadas para revisar.</td></tr>
                 ) : ventasPag.map(v => {
                   const badge    = BADGE_MAP[v.estadoRev] || BADGE_MAP.sin_revisar
                   const ultimaObs = v.obsSup
@@ -519,6 +520,7 @@ export default function SupGrabaciones() {
                       <td style={{ maxWidth: '190px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={v.email || ''}>{v.email || '—'}</td>
                       <td style={{ fontWeight: 600, color: '#7C3AED' }}>{v.vendedor || '--'}</td>
                       <td style={{ fontWeight: 600 }}>{v.sala || '--'}</td>
+                      <td style={{ fontSize: '11px' }}>{v.tipo_oferta || '--'}</td>
                       <td style={{ fontSize: '11px' }}>{v.supervisor || '--'}</td>
                       <td>
                         {v.audioUrl
