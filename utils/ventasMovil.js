@@ -12,7 +12,9 @@ const TIPOS_LINEA = ['PORTABILIDAD', 'ALTA NUEVA'];
 const MODALIDADES = ['PREPAGO', 'POSTPAGO'];
 const CEDENTES = ['MOVISTAR', 'ENTEL', 'BITEL', 'OTRO'];
 const METODOS_PAGO = ['BILLETERA DIGITAL', 'TARJETA'];
-const ESTADOS = ['PENDIENTE', 'EN PROCESO', 'ACTIVADO', 'RECHAZADO', 'CANCELADO'];
+const ESTADOS = ['PENDIENTE', 'PROGRAMADO', 'ACTIVA', 'CAIDA'];
+const ESTADOS_CON_SEC = ['PROGRAMADO', 'ACTIVA'];
+const MOTIVOS_CAIDA = ['NO CONTESTA', 'NO PASA HUELLA DACTILAR', 'NO TIENE DNI FISICO', 'NO TIENE 1 SOL PARA EL PAGO DEL CHIP', 'RECIBO VENCIDO'];
 
 let promesaTabla;
 function asegurarTabla() {
@@ -49,7 +51,15 @@ function asegurarTabla() {
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX idx_vm_asesor (asesor_id)
       )
-    `).catch(error => { promesaTabla = null; throw error; });
+    `).then(async () => {
+      const [c] = await db.query("SHOW COLUMNS FROM ventas_movil LIKE 'sec'");
+      if (c.length) return;
+      // Nombres de estado anteriores → los actuales (una sola vez, antes de crear las columnas)
+      await db.query(`UPDATE ventas_movil SET updated_at = updated_at, estado = CASE estado
+        WHEN 'EN PROCESO' THEN 'PROGRAMADO' WHEN 'ACTIVADO' THEN 'ACTIVA' ELSE 'CAIDA' END
+        WHERE estado IN ('EN PROCESO', 'ACTIVADO', 'RECHAZADO', 'CANCELADO')`);
+      await db.query('ALTER TABLE ventas_movil ADD COLUMN sec VARCHAR(20) NULL, ADD COLUMN fecha_programada DATE NULL, ADD COLUMN motivo VARCHAR(100) NULL');
+    }).catch(error => { promesaTabla = null; throw error; });
   }
   return promesaTabla;
 }
@@ -114,4 +124,24 @@ async function registrarVentaMovil(v, dueno) {
   return r.insertId;
 }
 
-module.exports = { ESTADOS, asegurarTabla, limpiarVentaMovil, erroresVentaMovil, registrarVentaMovil };
+// Seguimiento: { estado, sec, fechaProgramada, motivo } → { cambios } o { error }
+function cambioDeEstado(b) {
+  const estado = String(b.estado || '').trim().toUpperCase();
+  if (!ESTADOS.includes(estado)) return { error: 'Elige el nuevo estado' };
+  const cambios = { estado, motivo: null };
+  if (ESTADOS_CON_SEC.includes(estado)) {
+    cambios.sec = String(b.sec || '').trim();
+    cambios.fecha_programada = String(b.fechaProgramada || '').trim();
+    if (!/^1\d{8}$/.test(cambios.sec)) return { error: 'La SEC debe tener 9 dígitos y empezar con 1' };
+    const f = cambios.fecha_programada;
+    const d = new Date(`${f}T00:00:00Z`);
+    if (!/^20\d{2}-\d{2}-\d{2}$/.test(f) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== f) return { error: 'La fecha programada es obligatoria' };
+  }
+  if (estado === 'CAIDA') {
+    cambios.motivo = String(b.motivo || '').trim().toUpperCase();
+    if (!MOTIVOS_CAIDA.includes(cambios.motivo)) return { error: 'Elige el motivo de la caída' };
+  }
+  return { cambios };
+}
+
+module.exports = { cambioDeEstado, asegurarTabla, limpiarVentaMovil, erroresVentaMovil, registrarVentaMovil };

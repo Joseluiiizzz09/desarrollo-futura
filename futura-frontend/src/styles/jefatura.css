@@ -101,7 +101,24 @@ body {
 .servicio-selector button.active { background: var(--dark); color: #fff; }
 .movil-error { margin-bottom: 14px; padding: 11px 14px; border-radius: 10px; background: #fef2f2; color: #991b1b; font-size: 12px; }
 .movil-estado { display: inline-block; padding: 5px 9px; border: 1px solid #d1d5db; border-radius: 8px; background: #f3f4f6; color: #374151; font: inherit; font-size: 10px; font-weight: 700; }
-select.movil-estado { cursor: pointer; }
+.movil-cambiar { display: inline-flex; align-items: center; gap: 7px; padding: 6px 2px; border: 0; background: none; font: inherit; font-size: 11px; font-weight: 700; color: #374151; cursor: pointer; }
+.movil-cambiar::after { content: ''; width: 6px; height: 6px; margin-top: -3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.movil-cambiar:hover { text-decoration: underline; text-underline-offset: 3px; }
+.movil-cambiar.k-yellow { color: #854d0e; }
+.movil-cambiar.k-blue { color: #1d4ed8; }
+.movil-cambiar.k-green { color: #047857; }
+.movil-cambiar.k-red { color: #b91c1c; }
+.movil-motivo { font-size: 10px; color: #6b7280; }
+.movil-sub { margin: 0 0 16px; font-size: 12px; color: #6b7280; }
+.movil-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.movil-form label { display: block; font-size: 11px; font-weight: 700; color: #4b5563; }
+.movil-form .ancho { grid-column: 1 / -1; }
+.movil-form input, .movil-form select, .movil-form textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 10px; background: #fff; color: var(--dark); font: inherit; font-size: 13px; font-weight: 500; }
+.movil-form textarea { resize: vertical; }
+.movil-botones { display: flex; justify-content: flex-end; gap: 10px; }
+.movil-botones button { padding: 10px 20px; border: 1px solid #d1d5db; border-radius: 10px; background: #fff; color: #374151; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.movil-botones .pri { background: #111827; border-color: #111827; color: #fff; }
+.movil-botones button:disabled { opacity: .6; cursor: default; }
 .movil-estado.k-yellow { background: #fef9c3; color: #854d0e; border-color: #fde047; }
 .movil-estado.k-blue { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
 .movil-estado.k-green { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }

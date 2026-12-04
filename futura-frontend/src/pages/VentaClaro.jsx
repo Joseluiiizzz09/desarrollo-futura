@@ -392,7 +392,7 @@ function estadoParaVendedor(v) {
   const e = v.estado
   if (e === 'ENVIANDO') return { texto:'ENVIANDO', bg:'#f3f4f6', color:'#374151', nota:true }
   if (e === 'VENTA') return { texto:'EN VALIDACIÓN', bg:'#eff6ff', color:'#1d4ed8' }
-  if (e === 'ACTIVADO') return { texto:'ACTIVADA', bg:'#ecfdf5', color:'#047857' }
+  if (e === 'ACTIVA') return { texto:'ACTIVADA', bg:'#ecfdf5', color:'#047857' }
   if (e === 'VALIDADO') return { texto: v.grabacion === 'grabado' ? 'VALIDADA Y GRABADA' : 'VALIDADA', bg:'#ecfdf5', color:'#047857' }
   if (e === 'INSTALADO') return { texto:'INSTALADA', bg:'#ecfdf5', color:'#047857' }
   if (e === 'PROGRAMADO') return { texto:'PROGRAMADA', bg:'#f5f3ff', color:'#6d28d9' }
@@ -531,7 +531,7 @@ function MisVentas({ ventas, cargando, error, aviso, filtro, setFiltro, onRecarg
             <div className="vc-mv-dato"><b>Fecha:</b> {v.fecha || '—'}{v.dni ? <> · <b>Doc.:</b> {v.dni}</> : null}</div>
             {v.paquete && <div className="vc-mv-dato"><b>Paquete:</b> {v.paquete}</div>}
             {v.distrito && <div className="vc-mv-dato"><b>Distrito:</b> {v.distrito}</div>}
-            {v.programada && <div className="vc-mv-dato"><b>{v.estado === 'EN_PROGRESO' ? 'Fecha programada:' : 'Instalación programada:'}</b> {v.programada}</div>}
+            {v.programada && <div className="vc-mv-dato"><b>{v.estado === 'EN_PROGRESO' || v.servicio === 'MOVIL' ? 'Fecha programada:' : 'Instalación programada:'}</b> {v.programada}</div>}
             {v.motivo && ESTADOS_CON_MOTIVO.includes(v.estado) && <div className="vc-mv-dato"><b>Motivo:</b> {v.motivo}</div>}
             {v.comentario && <div className="vc-mv-dato"><b>Comentario de Programación:</b> {v.comentario}</div>}
             {e.nota && v.nota && v.nota.trim().toUpperCase() !== e.texto && <div className="vc-mv-nota">{v.nota}</div>}

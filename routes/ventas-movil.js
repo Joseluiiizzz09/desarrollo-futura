@@ -7,7 +7,7 @@ const express = require('express');
 const router  = express.Router();
 const db      = require('../database');
 const auth    = require('../middleware/auth');
-const { ESTADOS, asegurarTabla } = require('../utils/ventasMovil');
+const { cambioDeEstado, asegurarTabla } = require('../utils/ventasMovil');
 
 asegurarTabla().catch(e => console.error('[ventas-movil] no se pudo preparar la tabla:', e.message || e));
 
@@ -27,15 +27,15 @@ router.get('/', auth(['jefatura']), async (req, res) => {
   }
 });
 
-// PATCH /api/ventas-movil/:id — Seguimiento: { estado?, comentario? }
+// PATCH /api/ventas-movil/:id — Seguimiento: { estado?, sec, fechaProgramada, motivo, comentario? }
 router.patch('/:id', auth(['jefatura']), async (req, res) => {
   try {
     await asegurarTabla();
     const cambios = {};
     if (req.body?.estado !== undefined) {
-      const estado = String(req.body.estado).trim().toUpperCase();
-      if (!ESTADOS.includes(estado)) return res.status(400).json({ ok: false, mensaje: 'Estado inválido' });
-      cambios.estado = estado;
+      const r = cambioDeEstado(req.body);
+      if (r.error) return res.status(400).json({ ok: false, mensaje: r.error });
+      Object.assign(cambios, r.cambios);
     }
     if (req.body?.comentario !== undefined) cambios.comentario = String(req.body.comentario || '').trim().substring(0, 1000) || null;
     if (!Object.keys(cambios).length) return res.status(400).json({ ok: false, mensaje: 'Nada que actualizar' });

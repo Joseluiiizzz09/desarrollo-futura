@@ -426,14 +426,14 @@ async function ventasClaroDe(usuarios, nombres, limite = 200) {
   await asegurarTablaMovil();
   const [[fija], [movil]] = await Promise.all([
     consulta('ventas', 'v.paquete, v.claro_hogar, v.estado_grab, v.fecha_programada, v.obs_validacion, v.obs_programacion'),
-    consulta('ventas_movil', 'v.tipo_linea, v.plan, v.comentario'),
+    consulta('ventas_movil', 'v.tipo_linea, v.plan, v.comentario, v.motivo, v.fecha_programada'),
   ]);
   const de = v => ({ vendedorUsuario: String(v.vend_usuario || '').toLowerCase(), vendedorNombre: v.vend_nombre || v.asesor_nombre || '' });
   return [
     ...fija.map(v => filaVenta(v, 'CLARO', { origen: 'fu', campos: de(v) })),
     ...movil.map(v => filaVenta(v, 'CLARO', { origen: 'movil', campos: {
       ...de(v), servicio: 'MOVIL', paquete: `${v.tipo_linea} · Plan S/ ${v.plan}`,
-      estado: v.estado.replace(/ /g, '_'), nota: String(v.comentario || '').substring(0, 200), comentario: '',
+      estado: v.estado.replace(/ /g, '_'), nota: String(v.comentario || '').substring(0, 200), comentario: '', motivo: v.motivo || '',
     } })),
   ];
 }
