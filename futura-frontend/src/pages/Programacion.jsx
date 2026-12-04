@@ -107,6 +107,31 @@ function DetSeccion({ titulo }) {
   )
 }
 
+function Paginacion({ total, pagina, porPagina, onChange }) {
+  const totalPags = Math.max(1, Math.ceil(total / porPagina))
+  const ini  = Math.max(1, pagina - 3)
+  const fin2 = Math.min(totalPags, ini + 6)
+  const pages = []
+  for (let p = ini; p <= fin2; p++) pages.push(p)
+  return (
+    <div className="pag-btns">
+      <button className="pag-btn" onClick={()=>onChange(pagina-1)} disabled={pagina<=1}>‹</button>
+      {ini > 1 && <>
+        <button className="pag-btn" onClick={()=>onChange(1)}>1</button>
+        {ini > 2 && <span style={{padding:'0 4px',color:'#9ca3af'}}>…</span>}
+      </>}
+      {pages.map(p => (
+        <button key={p} className={`pag-btn${p===pagina?' active':''}`} onClick={()=>onChange(p)}>{p}</button>
+      ))}
+      {fin2 < totalPags && <>
+        {fin2 < totalPags-1 && <span style={{padding:'0 4px',color:'#9ca3af'}}>…</span>}
+        <button className="pag-btn" onClick={()=>onChange(totalPags)}>{totalPags}</button>
+      </>}
+      <button className="pag-btn" onClick={()=>onChange(pagina+1)} disabled={pagina>=totalPags}>›</button>
+    </div>
+  )
+}
+
 export default function Programacion() {
   const navigate = useNavigate()
   const { sesion, logout } = useAuth()
@@ -117,6 +142,8 @@ export default function Programacion() {
   const [fDesde, setFDesde]       = useState('')
   const [fHasta, setFHasta]       = useState('')
   const [busqueda, setBusqueda]   = useState('')
+  const [pagina, setPagina]       = useState(1)
+  const [porPagina, setPorPagina] = useState(18)
 
   const [modalDet, setModalDet]       = useState(null)
   const [estadoModal, setEstadoModal] = useState('')
@@ -173,6 +200,12 @@ export default function Programacion() {
     }
     return true
   }), [ventas, fEstado, fAsesor, fDesde, fHasta, busqueda])
+
+  // Al filtrar o buscar se vuelve a la primera página
+  useEffect(() => { setPagina(1) }, [fEstado, fAsesor, fDesde, fHasta, busqueda])
+  const pagActual = Math.min(pagina, Math.max(1, Math.ceil(ventasFiltradas.length / porPagina)))
+  const inicio    = (pagActual - 1) * porPagina
+  const ventasPag = ventasFiltradas.slice(inicio, inicio + porPagina)
 
   const kpis = useMemo(() => ({
     total:       ventas.length,
@@ -426,14 +459,14 @@ export default function Programacion() {
               <tbody>
                 {ventasFiltradas.length === 0 ? (
                   <tr className="tabla-empty"><td colSpan="14">Sin registros con esos filtros.</td></tr>
-                ) : ventasFiltradas.map((v, i) => {
+                ) : ventasPag.map((v, i) => {
                   const fecha = formatF((v.created_at || '').split(' ')[0])
                   const estadoRaw = estadoVisible(v)
                   const cls   = BADGE_CLS[estadoRaw] || 'b-venta'
                   const estadoLabel = ESTADO_LABELS[estadoRaw] || estadoRaw || '—'
                   return (
                     <tr key={v.id}>
-                      <td style={{ color: '#9ca3af', fontSize: '10px' }}>{i + 1}</td>
+                      <td style={{ color: '#9ca3af', fontSize: '10px' }}>{inicio + i + 1}</td>
                       <td style={{ fontSize: '11px', color: '#374151', whiteSpace: 'nowrap' }}>{fecha}</td>
                       <td style={{ fontWeight: 700, fontSize: '12px' }}>{v.nombre || '—'}</td>
                       <td style={{ fontFamily: 'monospace', fontSize: '12px' }}><ValorConAlerta tipo="dni" valor={v.dni} /></td>
@@ -456,6 +489,19 @@ export default function Programacion() {
                 })}
               </tbody>
             </table>
+          </div>
+          <div className="paginacion">
+            <span className="pag-info">
+              {ventasFiltradas.length > 0 ? `Mostrando ${inicio + 1}–${inicio + ventasPag.length} de ${ventasFiltradas.length}` : ''}
+            </span>
+            <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+              <select className="select-por-pagina" value={porPagina} title="Por página"
+                onChange={e => { setPorPagina(Number(e.target.value)); setPagina(1) }}>
+                {[18, 50, 100].map(n => <option key={n} value={n}>{n} por página</option>)}
+              </select>
+              <Paginacion total={ventasFiltradas.length} pagina={pagActual} porPagina={porPagina}
+                onChange={p => { setPagina(p); document.querySelector('.prog-reference-table .tabla-scroll')?.scrollTo(0, 0) }} />
+            </div>
           </div>
         </section>
       </main>
