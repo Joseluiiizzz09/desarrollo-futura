@@ -694,6 +694,7 @@ export default function Seguimiento() {
                 <col style={{ width: 110 }} />
                 <col style={{ width: 90 }} />
                 <col style={{ width: 130 }} />
+                <col style={{ width: 150 }} />
                 <col style={{ width: 110 }} />
                 <col style={{ width: 220 }} />
               </colgroup>

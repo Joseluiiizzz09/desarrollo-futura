@@ -441,7 +441,7 @@ export default function Programacion() {
                       <td style={{ fontSize: '11px', color: '#9ca3af' }}>{v.sala || '—'}</td>
                       <td style={{ fontSize: '11px' }}>{v.distrito || '—'}</td>
                       <td style={{ fontSize: '11px', maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={v.paquete || ''}>{v.paquete || '—'}</td>
-                      <td style={{ fontSize: '11px' }}>{v.tipo_oferta || '—'}</td>
+                      <td style={{ fontSize: '11px' }} title={v.tipo_oferta || ''}>{v.tipo_oferta || '—'}</td>
                       <td style={{ fontSize: '11px', fontWeight: 700, whiteSpace: 'nowrap', color: biometriaDe(v) === 'NO' ? '#9ca3af' : '#6d28d9' }}>{biometriaDe(v)}</td>
                       <td><span className={`badge ${cls}`}>{estadoLabel}</span></td>
                       <td style={{ textAlign: 'center' }}><CanalBadge canal={v.canal} /></td>
