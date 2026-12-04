@@ -16,6 +16,7 @@ const rateLimit = require('express-rate-limit');
 const db        = require('../database');
 const { errorTelefonoReferencia } = require('../utils/telefono');
 const { OFERTA_DEFECTO, errorOferta } = require('../utils/ofertas');
+const { asegurarTabla: asegurarTablaMovil, limpiarVentaMovil, erroresVentaMovil, registrarVentaMovil } = require('../utils/ventasMovil');
 const { validar, errorTexto, errorEmail, errorDni, errorFecha, errorEnteroPositivo, errorEnum, TIPO_DOC_OK } = require('../middleware/validar');
 
 const CARGOS_VENDEDOR_FUTURA = ['asesor', 'campo'];
@@ -422,6 +423,7 @@ router.post('/mis-ventas', limiteLista, async (req, res) => {
     // El usuario de Grupo Futura puede no coincidir con el de FUTURA (ventas
     // cargadas por Backoffice): también se buscan por el nombre completo.
     let deFutura = [];
+    let deMovil = [];
     const usuarios = [...new Set([usuario, sesion.usuario].filter(Boolean).map(u => String(u).trim().toLowerCase()))];
     const nombreAsesor = String(sesion.nombre || '').trim().toUpperCase();
     const porNombre = nombreAsesor.split(/\s+/).length >= 2 ? nombreAsesor : '';
@@ -431,6 +433,14 @@ router.post('/mis-ventas', limiteLista, async (req, res) => {
                v.nombre, v.dni, v.distrito, v.paquete, v.claro_hogar, v.estado, v.estado_grab,
                v.fecha_programada, v.obs_validacion, v.obs_programacion
           FROM ventas v LEFT JOIN usuarios u ON u.id = v.asesor_id
+         WHERE ${usuarios.length ? 'LOWER(u.usuario) IN (?) OR ' : ''}UPPER(TRIM(COALESCE(u.nombre, v.asesor_nombre))) = ?
+         ORDER BY v.id DESC LIMIT 200
+      `, usuarios.length ? [usuarios, porNombre || '#'] : [porNombre]);
+      await asegurarTablaMovil();
+      [deMovil] = await db.query(`
+        SELECT v.id, DATE_FORMAT(v.created_at, '%Y-%m-%d %H:%i') AS created_at,
+               v.nombre, v.dni, v.distrito, v.tipo_linea, v.plan, v.estado, v.comentario
+          FROM ventas_movil v LEFT JOIN usuarios u ON u.id = v.asesor_id
          WHERE ${usuarios.length ? 'LOWER(u.usuario) IN (?) OR ' : ''}UPPER(TRIM(COALESCE(u.nombre, v.asesor_nombre))) = ?
          ORDER BY v.id DESC LIMIT 200
       `, usuarios.length ? [usuarios, porNombre || '#'] : [porNombre]);
@@ -454,6 +464,10 @@ router.post('/mis-ventas', limiteLista, async (req, res) => {
     });
     const ventas = [
       ...deFutura.map(v => fila(v, 'CLARO', { origen: 'fu' })),
+      ...deMovil.map(v => fila(v, 'CLARO', { origen: 'movil', campos: {
+        servicio: 'MOVIL', paquete: `${v.tipo_linea} · Plan S/ ${v.plan}`,
+        estado: v.estado.replace(/ /g, '_'), nota: String(v.comentario || '').substring(0, 200),
+      } })),
       ...delGrupo.filter(v => String(v.operador || '').toUpperCase() !== 'CLARO')
         .map(v => fila(v, String(v.operador || '').toUpperCase() === 'PERU FIBRA' ? 'PERU FIBRA' : 'WIN', { origen: 'gf' })),
       // CLARO que todavía no llegó a FUTURA (se reintenta sola)
@@ -498,8 +512,11 @@ router.post(['/venta', '/venta-claro'], limiteEnvio, async (req, res) => {
     if (!['WIN', 'CLARO', 'PERU FIBRA'].includes(operador)) return res.status(400).json({ ok: false, mensaje: 'Elige el operador' });
     // WIN y PERU FIBRA van a Grupo Futura con el mismo tipo de formulario
     const vaAGrupoFutura = operador !== 'CLARO';
-    const v = limpiarVenta(req.body?.venta || {});
-    const errores = vaAGrupoFutura ? erroresVentaWin(v, operador === 'PERU FIBRA') : erroresVentaClaro(v);
+    // CLARO puede ser Fija (hogar) o Móvil (portabilidad / alta nueva)
+    const esMovil = operador === 'CLARO' && String(req.body?.venta?.servicio || '').toUpperCase() === 'MOVIL';
+    const v = esMovil ? limpiarVentaMovil(req.body.venta) : limpiarVenta(req.body?.venta || {});
+    const errores = esMovil ? erroresVentaMovil(v)
+      : vaAGrupoFutura ? erroresVentaWin(v, operador === 'PERU FIBRA') : erroresVentaClaro(v);
     if (operador === 'PERU FIBRA') v.predio = '';
     if (errores) return res.status(400).json({ ok: false, mensaje: errores[0], errores });
     const errorTel = errorTelefonos(v);
@@ -543,6 +560,11 @@ router.post(['/venta', '/venta-claro'], limiteEnvio, async (req, res) => {
       dueno = usuarios.filter(esVendedorFutura)[0];
     }
     if (!dueno) return res.status(400).json({ ok: false, mensaje: 'No se encontró tu usuario. Vuelve a ingresar.' });
+    if (esMovil) {
+      const id = await registrarVentaMovil(v, dueno);
+      console.log(`[publico/venta] venta móvil ${id} -> ${dueno.id ? `usuario ${dueno.id}` : dueno.nombre}`);
+      return res.json({ ok: true });
+    }
     const [result] = await db.query(`
       INSERT INTO ventas (
         asesor_id, asesor_nombre, tipo_doc, dni, nombre, email,

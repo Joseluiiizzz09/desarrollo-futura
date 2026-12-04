@@ -79,6 +79,7 @@ app.use('/api/leads-reclutamiento', require('./routes/leads-reclutamiento'));
 app.use('/api/ventas-reclutamiento', require('./routes/ventas-reclutamiento'));
 app.use('/api/eliminaciones', require('./routes/eliminaciones'));
 app.use('/api/paquetes', require('./routes/paquetes'));
+app.use('/api/ventas-movil', require('./routes/ventas-movil'));
 app.use('/api/campanas', require('./routes/campanas'));
 // Gestión desde Grupo Futura de sus ventas CLARO (clave interna)
 app.use('/api/interno/gf', require('./routes/internoGrupoFutura'));

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { API } from '../services/api'
 import { errorTelefonoReferencia } from '../utils/telefono'
 import { OFERTA_DEFECTO, ofertasPara, ofertaValida } from '../utils/ofertas'
+import { PLANES_MOVIL, TIPOS_LINEA, MODALIDADES, CEDENTES, METODOS_PAGO } from '../utils/movil'
+import IconoServicio from '../components/IconoServicio'
 import { UBIGEO, UBIGEO_CLARO } from '../services/ubigeo'
 
 // ── Formulario público de ventas WIN y CLARO (sin iniciar sesión) ───────────
@@ -28,6 +30,7 @@ const CANTIDADES = ['0', '1', '2', '3', '4', '5']
 const DATOS_SERVICIO = {
   cuotaInstalacion:'', hogar:'', paquete:'', predio:'', tec:'', full:'', cantDecos:'0', cantMesh:'', meshCableado:'', plano:'', obs:'', adicionales:[],
   tipoOferta:OFERTA_DEFECTO, biometria:'', biometriaTipo:'', sot:'', regionWin:'', winTipoPlan:'', winServicio:'',
+  servicio:'', referencia:'', tipoLinea:'', numeroPortar:'', operadorCedente:'', planMovil:'', modalidad:'', metodoPago:'',
 }
 const VACIO = {
   operador:'',
@@ -122,6 +125,8 @@ const regionWin = (dpto, distrito, elegida) => {
 const esRuc20 = paquete => /^RUC\s*20/i.test(String(paquete || '').trim())
 
 // Qué falta en cada paso (mensajes simples)
+// CLARO MÓVIL (portabilidad o alta nueva); la otra opción de Claro es Fija (hogar)
+const esClaroMovil = f => f.operador === 'CLARO' && f.servicio === 'MOVIL'
 // CLARO con biometría (no la aislada): la venta ya tiene SOT. Solo se piden
 // los teléfonos y el correo; sin dirección ni servicio (plan, paquete…).
 const esBiometriaDirecta = f => f.operador === 'CLARO' && f.biometria === 'SI' && f.biometriaTipo === 'BIOMETRIA'
@@ -129,7 +134,8 @@ const esBiometriaDirecta = f => f.operador === 'CLARO' && f.biometria === 'SI' &
 function faltantes(paso, f) {
   const req = []
   const pedir = (valor, texto) => { if (!String(valor || '').trim()) req.push(texto) }
-  const claro = f.operador === 'CLARO'
+  const movil = esClaroMovil(f)
+  const claro = f.operador === 'CLARO' && !movil
   if (paso === P.OPERADOR) pedir(f.operador, 'Elige el operador')
   if (paso === P.CLIENTE) {
     pedir(f.nombre, 'Nombres y apellidos del cliente')
@@ -162,11 +168,21 @@ function faltantes(paso, f) {
       pedir(f.departamento, 'Departamento')
       pedir(f.provincia, 'Provincia')
       pedir(f.distrito, 'Distrito')
-      pedir(f.direccion, 'Dirección')
+      pedir(f.direccion, movil ? 'Dirección de entrega' : 'Dirección')
+      if (movil) pedir(f.referencia, 'Referencia de domicilio')
     }
   }
   if (paso === P.SERVICIO && !esBiometriaDirecta(f)) {
-    if (claro) {
+    if (movil) {
+      pedir(f.tipoLinea, 'Tipo de línea')
+      if (f.tipoLinea === 'PORTABILIDAD') {
+        if (!/^9\d{8}$/.test(f.numeroPortar)) req.push('El número a portar debe ser un celular de 9 números')
+        pedir(f.operadorCedente, 'Operador cedente')
+      }
+      pedir(f.planMovil, 'Plan')
+      pedir(f.modalidad, 'Modalidad')
+      pedir(f.metodoPago, 'Método de pago')
+    } else if (claro) {
       pedir(f.cuotaInstalacion, 'Cuota de instalación')
       pedir(f.hogar, 'Claro Hogar (plan)')
       pedir(f.paquete, 'Paquete')
@@ -258,6 +274,17 @@ const ESTILOS_OPERADOR = `
 .vc-operador:hover { border-color:#9ca3af; background:#fff; }
 .vc-operador img { width:120px; height:120px; object-fit:contain; border-radius:22px; display:block; }
 .vc-operador.sel { border-color:#111827; background:#fff; box-shadow:0 0 0 3px rgba(17,24,39,.12); }
+.vc-servicios { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.vc-servicio { display:flex; flex-direction:column; align-items:center; gap:10px; padding:26px 10px 20px; border-radius:18px; border:2px solid #e5e7eb; background:#fff; cursor:pointer; font-family:inherit; text-align:center; transition:border-color .2s; }
+.vc-servicio:hover { border-color:#9ca3af; }
+.vc-servicio b { font-size:21px; color:#111827; }
+.vc-servicio small { font-size:15px; color:#6b7280; line-height:1.3; }
+.vc-servicio.fija { color:#1d4ed8; }
+.vc-servicio.movil { color:#047857; }
+.vc-servicio.sel { border-color:currentColor; }
+.vc-chip { display:inline-flex; align-items:center; gap:7px; padding:6px 12px; border-radius:10px; font-size:15px; font-weight:700; white-space:nowrap; }
+.vc-chip.fija { background:#eff6ff; color:#1d4ed8; }
+.vc-chip.movil { background:#ecfdf5; color:#047857; }
 .vc-region { background:#f9fafb; border:1px solid #e5e7eb; border-radius:12px; padding:12px 14px; margin-bottom:16px; font-size:16px; color:#6b7280; }
 .vc-region b { color:#111827; }
 .vc-fotos { display:grid; grid-template-columns:repeat(auto-fill, minmax(110px, 1fr)); gap:10px; margin-bottom:12px; }
@@ -357,7 +384,7 @@ function Opciones({ valor, opciones, onChange }) {
 }
 
 // Cómo se le muestra el estado de su venta al vendedor
-const ESTADOS_MALOS = ['CORTA_LLAMADA','FRAUDE','NO_DESEA','NO_CONTESTA','BUZON_VOZ','MALA_OFERTA','SERVICIO_ACTIVO','CAIDA','RECHAZADO','RECHAZO_CAMPO','ANULADO']
+const ESTADOS_MALOS = ['CORTA_LLAMADA','FRAUDE','NO_DESEA','NO_CONTESTA','BUZON_VOZ','MALA_OFERTA','SERVICIO_ACTIVO','CAIDA','RECHAZADO','RECHAZO_CAMPO','ANULADO','CANCELADO']
 // Estados de Seguimiento en los que el vendedor ve el motivo
 const ESTADOS_CON_MOTIVO = ['DESAPROBADO', 'CAIDA', 'RECHAZO_CAMPO', 'RECHAZO_MESA', 'RECHAZADO']
 
@@ -365,6 +392,7 @@ function estadoParaVendedor(v) {
   const e = v.estado
   if (e === 'ENVIANDO') return { texto:'ENVIANDO', bg:'#f3f4f6', color:'#374151', nota:true }
   if (e === 'VENTA') return { texto:'EN VALIDACIÓN', bg:'#eff6ff', color:'#1d4ed8' }
+  if (e === 'ACTIVADO') return { texto:'ACTIVADA', bg:'#ecfdf5', color:'#047857' }
   if (e === 'VALIDADO') return { texto: v.grabacion === 'grabado' ? 'VALIDADA Y GRABADA' : 'VALIDADA', bg:'#ecfdf5', color:'#047857' }
   if (e === 'INSTALADO') return { texto:'INSTALADA', bg:'#ecfdf5', color:'#047857' }
   if (e === 'PROGRAMADO') return { texto:'PROGRAMADA', bg:'#f5f3ff', color:'#6d28d9' }
@@ -470,6 +498,7 @@ function MisVentas({ ventas, cargando, error, aviso, filtro, setFiltro, onRecarg
             <div className="vc-mv-cab">
               <img src={v.operador === 'WIN' ? '/assets/logo-win.png' : v.operador === 'PERU FIBRA' ? '/assets/logo-perufibra.png' : '/assets/logo-claro.png'} alt={v.operador} />
               <div className="vc-mv-cliente">{v.cliente || 'Sin nombre'}</div>
+              {v.servicio === 'MOVIL' && <span className="vc-chip movil"><IconoServicio tipo="MOVIL" size={18} /> Móvil</span>}
               <span className="vc-mv-estado" style={{ background: e.bg, color: e.color }}>{e.texto}</span>
             </div>
             <div className="vc-mv-dato"><b>Fecha:</b> {v.fecha || '—'}{v.dni ? <> · <b>Doc.:</b> {v.dni}</> : null}</div>
@@ -535,6 +564,10 @@ export default function VentaClaro() {
   const [errorWin, setErrorWin] = useState('')
 
   const esClaro = f.operador === 'CLARO'
+  const esMovil = esClaroMovil(f)
+  const esClaroFija = esClaro && !esMovil
+  // Al tocar Claro se pregunta si es Fija o Móvil
+  const [eligiendoServicio, setEligiendoServicio] = useState(false)
   const esWin = f.operador === 'WIN'
   // Perú Fibra: otra compañía. Va a Grupo Futura con el formulario de WIN, pero
   // con sus propios paquetes y sin Winbox ni adicionales.
@@ -659,6 +692,7 @@ export default function VentaClaro() {
   function salir(conservarVenta = false) {
     if (conservarVenta !== true) { setF({ ...VACIO }); setFotos([]); guardar(CLAVE_BORRADOR_VENTA, null) }
     setVista('venta')
+    setEligiendoServicio(false)
     setMisVentas(null)
     guardar(CLAVE_SESION, null)
     setVendedor(null)
@@ -670,9 +704,24 @@ export default function VentaClaro() {
 
   // Cambiar de operador limpia los datos del servicio (son formularios distintos)
   function elegirOperador(op) {
+    if (op === 'CLARO') { setEligiendoServicio(true); return }
     if (f.operador !== op) setFotos([])
     // La lista de departamentos también cambia con el operador
     setF(p => p.operador === op ? p : { ...p, ...DATOS_SERVICIO, departamento: '', provincia: '', distrito: '', operador: op })
+    setFaltan([])
+    setPaso(P.CLIENTE)
+  }
+
+  function elegirServicioClaro(servicio) {
+    setFotos([])
+    setF(p => {
+      const actual = p.operador !== 'CLARO' ? '' : p.servicio || 'FIJA'
+      if (actual === servicio) return { ...p, servicio }
+      // Fija y Móvil piden datos distintos del servicio; el cliente y su ubicación se conservan
+      return { ...p, ...DATOS_SERVICIO, operador: 'CLARO', servicio,
+        ...(p.operador === 'CLARO' ? {} : { departamento: '', provincia: '', distrito: '' }) }
+    })
+    setEligiendoServicio(false)
     setFaltan([])
     setPaso(P.CLIENTE)
   }
@@ -840,20 +889,27 @@ export default function VentaClaro() {
     setFotosSubidas(0)
     setFotosFallidas([])
     setF({ ...VACIO })
+    setEligiendoServicio(false)
     setListo(false)
     setFaltan([])
     setPaso(P.OPERADOR)
   }
 
+  const textoDe = (opciones, valor) => opciones.find(o => o[0] === valor)?.[1] || ''
   const resumen = [
     ['Vendedor', vendedor?.nombre],
-    ['Operador', f.operador],
+    ['Operador', esClaro ? `CLARO ${esMovil ? 'MÓVIL' : 'FIJA'}` : f.operador],
     ['Cliente', f.nombre], ['Documento', `${f.tipoDoc} ${f.dni}`],
-    ...(esClaro && f.biometria !== 'SI' ? [['Padre', f.padre], ['Madre', f.madre]] : []),
+    ...(esClaroFija && f.biometria !== 'SI' ? [['Padre', f.padre], ['Madre', f.madre]] : []),
     ['Teléfono', f.telefono1], ['Teléfono de referencia', f.telefono2 || '—'], ['Correo', f.email],
-    ['Ubicación', [f.departamento, f.provincia, f.distrito].filter(Boolean).join(' / ')], ['Dirección', f.direccion],
+    ['Ubicación', [f.departamento, f.provincia, f.distrito].filter(Boolean).join(' / ')], [esMovil ? 'Dirección de entrega' : 'Dirección', f.direccion],
+    ...(esMovil ? [['Referencia de domicilio', f.referencia]] : []),
     ['Coordenadas', f.coordenadas],
-    ...(esClaro ? [
+    ...(esMovil ? [
+      ['Tipo de línea', textoDe(TIPOS_LINEA, f.tipoLinea)],
+      ...(f.tipoLinea === 'PORTABILIDAD' ? [['Número a portar', f.numeroPortar], ['Operador cedente', textoDe(CEDENTES, f.operadorCedente)]] : []),
+      ['Plan', f.planMovil && `S/ ${f.planMovil}`], ['Modalidad', textoDe(MODALIDADES, f.modalidad)], ['Método de pago', textoDe(METODOS_PAGO, f.metodoPago)],
+    ] : esClaro ? [
       ['Cuota de instalación', f.cuotaInstalacion], ['Claro Hogar', f.hogar], ['Paquete', f.paquete], ['Tipo de oferta', f.tipoOferta],
       ['Tipo de vivienda', VIVIENDAS.find(x => x[0] === f.predio)?.[1] || f.predio],
       ['Tecnología', f.tec], ['Full Claro', f.full],
@@ -887,8 +943,8 @@ export default function VentaClaro() {
             <div className="icono">✓</div>
             <h2>¡Venta enviada!</h2>
             <p className="vc-ayuda" style={{ fontSize: 19 }}>
-              La venta <b>{f.operador}</b> de <b>{f.nombre}</b>{f.dni ? <> con <b>{f.tipoDoc || 'DNI'} {f.dni}</b></> : null} quedó registrada a nombre de <b>{vendedor?.nombre}</b>
-              {esClaro ? ' y pasó a Validación.' : '.'}
+              La venta <b>{esClaro ? `CLARO ${esMovil ? 'MÓVIL' : 'FIJA'}` : f.operador}</b> de <b>{f.nombre}</b>{f.dni ? <> con <b>{f.tipoDoc || 'DNI'} {f.dni}</b></> : null} quedó registrada a nombre de <b>{vendedor?.nombre}</b>
+              {esClaroFija ? ' y pasó a Validación.' : '.'}
             </p>
             {paseFotos && (
               subiendoFotos ? (
@@ -918,6 +974,7 @@ export default function VentaClaro() {
           {paso > P.NOMBRE && vendedor && (
             <div className="vc-quien">
               <span>Vendedor: <b>{vendedor.nombre}</b>{f.operador && paso > P.OPERADOR && <> · <b>{f.operador}</b></>}</span>
+              {esClaro && paso > P.OPERADOR && <span className={'vc-chip ' + (esMovil ? 'movil' : 'fija')}><IconoServicio tipo={esMovil ? 'MOVIL' : 'FIJA'} size={20} /> {esMovil ? 'Móvil' : 'Fija'}</span>}
               <span style={{ display: 'flex', gap: 8 }}>
                 <button className="vc-btn vc-btn-sec" style={{ fontSize: 16, padding: '8px 14px', color: '#111827', borderColor: '#111827' }} onClick={abrirMisVentas}>Mis ventas</button>
                 <button className="vc-btn vc-btn-sec" style={{ fontSize: 16, padding: '8px 14px' }} onClick={() => salir()}>Salir</button>
@@ -959,7 +1016,25 @@ export default function VentaClaro() {
             </div>
           )}
 
-          {paso === P.OPERADOR && (
+          {paso === P.OPERADOR && eligiendoServicio && (
+            <div className="vc-card">
+              <div className="vc-card-cab">
+                <div className="vc-icono">{paso + 1}</div>
+                <div><h2>Claro: ¿Fija o Móvil?</h2><p className="vc-ayuda">Elige qué servicio compró el cliente.</p></div>
+              </div>
+              <div className="vc-servicios">
+                <button type="button" className={'vc-servicio fija' + (esClaroFija ? ' sel' : '')} onClick={() => elegirServicioClaro('FIJA')}>
+                  <IconoServicio tipo="FIJA" size={76} /><b>Fija</b><small>Internet, cable o teléfono para el hogar</small>
+                </button>
+                <button type="button" className={'vc-servicio movil' + (esMovil ? ' sel' : '')} onClick={() => elegirServicioClaro('MOVIL')}>
+                  <IconoServicio tipo="MOVIL" size={76} /><b>Móvil</b><small>Línea de celular: portabilidad o alta nueva</small>
+                </button>
+              </div>
+              <button type="button" className="vc-btn vc-btn-sec" style={{ width: '100%', marginTop: 16 }} onClick={() => setEligiendoServicio(false)}>Elegir otro operador</button>
+            </div>
+          )}
+
+          {paso === P.OPERADOR && !eligiendoServicio && (
             <div className="vc-card">
               <div className="vc-card-cab">
                 <div className="vc-icono">{paso + 1}</div>
@@ -990,7 +1065,7 @@ export default function VentaClaro() {
               <Campo label="Nombres y apellidos"><input value={f.nombre} onChange={e => set('nombre', e.target.value.toUpperCase())} autoComplete="off" /></Campo>
               <Campo label="Tipo de documento"><Opciones valor={f.tipoDoc} opciones={TIPOS_DOC} onChange={v => set('tipoDoc', v)} /></Campo>
               <Campo label="Número de documento"><input inputMode="numeric" value={f.dni} onChange={e => set('dni', e.target.value.replace(/\D/g, '').slice(0, 15))} autoComplete="off" /></Campo>
-              {esClaro && (<>
+              {esClaroFija && (<>
                 <Campo label="¿Venta con biometría?"><Opciones valor={f.biometria} opciones={[['SI', 'Sí'], ['NO', 'No']]} onChange={v => { set('biometria', v); if (v !== 'SI') { set('biometriaTipo', ''); set('sot', '') } if (v === 'SI') { set('padre', ''); set('madre', '') } }} /></Campo>
                 {f.biometria === 'SI' && (
                   <Campo label="Tipo de biometría"><Opciones valor={f.biometriaTipo} opciones={[['BIOMETRIA', 'Biometría'], ['BIOMETRIA AISLADA', 'Biometría aislada']]} onChange={v => { set('biometriaTipo', v); if (v !== 'BIOMETRIA') set('sot', '') }} /></Campo>
@@ -999,7 +1074,7 @@ export default function VentaClaro() {
                   <Campo label="SOT"><input inputMode="numeric" value={f.sot} onChange={e => set('sot', e.target.value.trim().slice(0, 100))} placeholder="Número de SOT" autoComplete="off" /></Campo>
                 )}
               </>)}
-              {esClaro && f.biometria === 'NO' && (<>
+              {esClaroFija && f.biometria === 'NO' && (<>
                 <Campo label="Nombre del padre"><input value={f.padre} onChange={e => set('padre', e.target.value.toUpperCase())} /></Campo>
                 <Campo label="Nombre de la madre"><input value={f.madre} onChange={e => set('madre', e.target.value.toUpperCase())} /></Campo>
               </>)}
@@ -1012,7 +1087,7 @@ export default function VentaClaro() {
                 <div className="vc-icono">{paso + 1}</div>
                 {esBiometriaDirecta(f)
                   ? <div><h2>Contacto</h2><p className="vc-ayuda">Venta con biometría: solo los datos de contacto.</p></div>
-                  : <div><h2>Contacto y dirección</h2><p className="vc-ayuda">Dónde se instalará el servicio.</p></div>}
+                  : <div><h2>{esMovil ? 'Contacto y entrega' : 'Contacto y dirección'}</h2><p className="vc-ayuda">{esMovil ? 'Dónde se entregará el chip.' : 'Dónde se instalará el servicio.'}</p></div>}
               </div>
               <Campo label="Teléfono de contacto"><input type="tel" inputMode="numeric" value={f.telefono1} onChange={e => set('telefono1', e.target.value.replace(/\D/g, '').slice(0, 15))} placeholder="9XXXXXXXX" /></Campo>
               <Campo label="Teléfono de referencia" opcional><input type="tel" inputMode="numeric" value={f.telefono2} onChange={e => set('telefono2', e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="9XXXXXXXX" /></Campo>
@@ -1036,7 +1111,8 @@ export default function VentaClaro() {
                   {distritos.map(d => <option key={d} value={d}>{d}</option>)}
                 </select>
               </Campo>
-              <Campo label="Dirección"><textarea value={f.direccion} onChange={e => set('direccion', e.target.value.toUpperCase())} placeholder="Calle, número, referencia" style={{ minHeight: 90 }} /></Campo>
+              <Campo label={esMovil ? 'Dirección de entrega' : 'Dirección'}><textarea value={f.direccion} onChange={e => set('direccion', e.target.value.toUpperCase())} placeholder={esMovil ? 'Calle y número' : 'Calle, número, referencia'} style={{ minHeight: 90 }} /></Campo>
+              {esMovil && <Campo label="Referencia de domicilio"><input value={f.referencia} onChange={e => set('referencia', e.target.value.toUpperCase().slice(0, 500))} placeholder="Cerca de qué queda" /></Campo>}
               <Campo label="Coordenadas (opcional)">
                 {gpsDirecto ? (
                   <button type="button" className="vc-btn vc-btn-ubic" onClick={usarUbicacion} disabled={ubicando}>{ubicando ? 'Buscando ubicación…' : 'Usar mi ubicación'}</button>
@@ -1065,7 +1141,30 @@ export default function VentaClaro() {
             </div>
           )}
 
-          {paso === P.SERVICIO && esClaro && (
+          {paso === P.SERVICIO && esMovil && (
+            <div className="vc-card">
+              <div className="vc-card-cab">
+                <div className="vc-icono">{paso + 1}</div>
+                <div><h2>Línea móvil CLARO</h2><p className="vc-ayuda">Lo que contrató el cliente.</p></div>
+              </div>
+              <Campo label="Tipo de línea"><Opciones valor={f.tipoLinea} opciones={TIPOS_LINEA} onChange={v => setF(p => ({ ...p, tipoLinea: v, ...(v === 'PORTABILIDAD' ? {} : { numeroPortar: '', operadorCedente: '' }) }))} /></Campo>
+              {f.tipoLinea === 'PORTABILIDAD' && (<>
+                <Campo label="Número a portar"><input type="tel" inputMode="numeric" value={f.numeroPortar} onChange={e => set('numeroPortar', e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="9XXXXXXXX" autoComplete="off" /></Campo>
+                <Campo label="Operador cedente"><Opciones valor={f.operadorCedente} opciones={CEDENTES} onChange={v => set('operadorCedente', v)} /></Campo>
+              </>)}
+              <Campo label="Plan">
+                <select value={f.planMovil} onChange={e => set('planMovil', e.target.value)}>
+                  <option value="">Elegir plan</option>
+                  {PLANES_MOVIL.map(p => <option key={p} value={p}>S/ {p}</option>)}
+                </select>
+              </Campo>
+              <Campo label="Modalidad"><Opciones valor={f.modalidad} opciones={MODALIDADES} onChange={v => set('modalidad', v)} /></Campo>
+              <Campo label="Método de pago"><Opciones valor={f.metodoPago} opciones={METODOS_PAGO} onChange={v => set('metodoPago', v)} /></Campo>
+              <Campo label="Observación" opcional><textarea value={f.obs} onChange={e => set('obs', e.target.value)} placeholder="Escribe aquí cualquier detalle de la venta" /></Campo>
+            </div>
+          )}
+
+          {paso === P.SERVICIO && esClaroFija && (
             <div className="vc-card">
               <div className="vc-card-cab">
                 <div className="vc-icono">{paso + 1}</div>

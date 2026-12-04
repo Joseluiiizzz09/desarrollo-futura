@@ -17,6 +17,7 @@ import { API, ncHeaders } from '../services/api'
 import { permisosDeUsuario, usuarioTieneCargo } from '../utils/roles'
 import { ACCESOS, esAcceso } from '../utils/rutas'
 import { useCampanas } from '../utils/campanas'
+import VentasMovil from '../components/VentasMovil'
 import PaquetesCatalogo from '../components/PaquetesCatalogo'
 import CampanasCatalogo from '../components/CampanasCatalogo'
 import { responseChanged, setVisibleInterval, clearVisibleInterval } from '../utils/polling'
@@ -3137,15 +3138,12 @@ export default function Jefatura() {
             )}
           </section>
 
-          {/* ===== MÓVIL (aún sin ventas: entrarán desde el formulario VEXA) ===== */}
-          <section className={`section${seccion==='movil-ventas'?' active':''}`}>
-            <div className="sec-header"><div><h2>Ventas generales · Móvil</h2><p>Ventas del servicio móvil</p></div></div>
-            <div className="movil-vacio">Todavía no hay ventas móviles.</div>
-          </section>
-          <section className={`section${seccion==='movil-seguimiento'?' active':''}`}>
-            <div className="sec-header"><div><h2>Seguimiento · Móvil</h2><p>Estado de las ventas del servicio móvil</p></div></div>
-            <div className="movil-vacio">Todavía no hay ventas móviles en seguimiento.</div>
-          </section>
+          {/* ===== MÓVIL (entran desde el formulario VEXA) ===== */}
+          {esMovil && (
+            <section className="section active" key={seccion}>
+              <VentasMovil vista={seccion === 'movil-seguimiento' ? 'seguimiento' : 'ventas'} />
+            </section>
+          )}
 
           {/* ===== VENTAS GENERALES ===== */}
           <section className={`section${seccion==='ventas-flujo'?' active':''}`}>
