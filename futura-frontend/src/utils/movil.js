@@ -4,7 +4,7 @@ export const TIPOS_LINEA = [['PORTABILIDAD', 'Portabilidad'], ['ALTA NUEVA', 'Al
 export const MODALIDADES = [['PREPAGO', 'Prepago'], ['POSTPAGO', 'Postpago']]
 export const CEDENTES = [['MOVISTAR', 'Movistar'], ['ENTEL', 'Entel'], ['BITEL', 'Bitel'], ['OTRO', 'Otro']]
 export const METODOS_PAGO = [['BILLETERA DIGITAL', 'Billetera digital (Yape, Plin, etc.)'], ['TARJETA', 'Tarjeta']]
-export const TRAMOS_ENTREGA = [['9 A 11', '9 a 11'], ['11 A 1', '11 a 1'], ['2 A 5', '2 a 5']]
+export const TRAMOS_ENTREGA = [['AM1', 'AM1 (9 - 11 AM)'], ['AM2', 'AM2 (11 - 1 PM)'], ['PM1', 'PM1 (2 - 4 PM)'], ['PM2', 'PM2 (4 - 6 PM)']]
 export const hoyLima = () => new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10)
 export const ESTADOS_MOVIL = ['PENDIENTE', 'PROGRAMADO', 'ACTIVA', 'CAIDA']
 export const ESTADOS_CON_SEC = ['PROGRAMADO', 'ACTIVA']

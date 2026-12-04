@@ -184,7 +184,7 @@ function faltantes(paso, f) {
       pedir(f.metodoPago, 'Método de pago')
       pedir(f.fechaEntrega, 'Fecha de entrega')
       if (f.fechaEntrega && f.fechaEntrega < hoyLima()) req.push('La fecha de entrega no puede ser anterior a hoy')
-      pedir(f.tramoEntrega, 'Tramo de entrega')
+      pedir(TRAMOS_ENTREGA.some(([v]) => v === f.tramoEntrega), 'Tramo de entrega')
     } else if (claro) {
       pedir(f.cuotaInstalacion, 'Cuota de instalación')
       pedir(f.hogar, 'Claro Hogar (plan)')

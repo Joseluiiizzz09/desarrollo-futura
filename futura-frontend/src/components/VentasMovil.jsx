@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { API, ncHeaders } from '../services/api'
 import { responseChanged, setVisibleInterval, clearVisibleInterval } from '../utils/polling'
-import { ESTADOS_MOVIL, ESTADOS_CON_SEC, MOTIVOS_CAIDA } from '../utils/movil'
+import { ESTADOS_MOVIL, ESTADOS_CON_SEC, MOTIVOS_CAIDA, TRAMOS_ENTREGA } from '../utils/movil'
 import '../styles/movil.css'
 
 // Ventas CLARO MÓVIL en Jefatura y Seguimiento. vista: 'ventas' (todos los datos) o
@@ -28,7 +28,7 @@ function Comentario({ venta, onGuardar }) {
 const dia = f => (f ? String(f).slice(0, 10).split('-').reverse().join('/') : '')
 
 // Fecha y tramo que eligió el vendedor
-const entrega = v => [dia(v.fecha_entrega), v.tramo_entrega].filter(Boolean).join(' · ') || '—'
+const entrega = v => [dia(v.fecha_entrega), TRAMOS_ENTREGA.find(([t]) => t === v.tramo_entrega)?.[1] || v.tramo_entrega].filter(Boolean).join(' · ') || '—'
 
 // Cambiar estado: Programado y Activa piden SEC y fecha; Caída, el motivo
 function CambiarEstado({ venta, onGuardar, onCerrar }) {
