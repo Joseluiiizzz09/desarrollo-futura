@@ -152,6 +152,46 @@ function localPhone(value) {
 // Baileys no depende de Chrome ni de scrapear el HTML de WhatsApp Web: habla
 // directo el protocolo WebSocket de WhatsApp Multi-Device, asi que no le afecta
 // que WhatsApp cambie la estructura interna de su pagina web.
+// Version de WhatsApp Web con la que se conectan las lineas. fetchLatestBaileysVersion() ya no funciona (la direccion de
+// GitHub de donde la leia devuelve 404) y la version que trae la libreria es vieja: WhatsApp empezo a rechazarla con
+// el error 405 "Connection Failure" y las lineas se reconectaban sin parar (6/12/2026, igual que en Krono). Orden: la
+// publicada en web.whatsapp.com (sw.js, se renueva sola cada 6 horas y apenas aparece un 405) > WA_WEB_VERSION
+// (ej. 2.3000.1057625226, solo respaldo) > la de la libreria.
+let versionWaCache = null;
+let ultimaInvalidacionVersionWa = 0;
+function invalidarVersionWa() { // llamado ante un 405: la proxima conexion vuelve a leer la version (maximo 1 vez cada 5 min)
+    if (Date.now() - ultimaInvalidacionVersionWa < 5 * 60 * 1000) return;
+    ultimaInvalidacionVersionWa = Date.now();
+    if (versionWaCache) versionWaCache.at = 0;
+}
+async function versionWhatsApp() {
+    if (versionWaCache && Date.now() - versionWaCache.at < 6 * 3600 * 1000) return versionWaCache.version;
+    let version = null, origen = '';
+    try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 10000);
+        try {
+            const res = await fetch('https://web.whatsapp.com/sw.js', {
+                headers: { 'sec-fetch-site': 'none', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' },
+                signal: ctrl.signal
+            });
+            const m = (await res.text()).match(/client_revision\\?":\s*(\d{7,})/);
+            if (m) { version = [2, 3000, Number(m[1])]; origen = 'web.whatsapp.com'; }
+        } finally { clearTimeout(t); }
+    } catch (e) { console.warn('[VERSION WA] no se pudo leer web.whatsapp.com:', e.message); }
+    if (!version) {
+        const manual = String(process.env.WA_WEB_VERSION || '').trim().match(/^(\d+)\.(\d+)\.(\d+)$/);
+        if (manual) { version = [Number(manual[1]), Number(manual[2]), Number(manual[3])]; origen = 'WA_WEB_VERSION (respaldo)'; }
+    }
+    if (!version) {
+        try { const r = await fetchLatestBaileysVersion(); if (r?.version && !r.error) { version = r.version; origen = 'baileys'; } } catch {}
+    }
+    if (!version) { version = versionWaCache?.version || undefined; origen = version ? 'ultima conocida' : 'libreria'; }
+    if (!versionWaCache || String(versionWaCache.version) !== String(version)) console.log(`[VERSION WA] ${version ? version.join('.') : 'la de la libreria'} (${origen})`);
+    versionWaCache = { version, at: Date.now() };
+    return version;
+}
+
 function silentLogger() {
     const noop = () => {};
     return { level: 'silent', trace: noop, debug: noop, info: noop, warn: noop, error: noop, fatal: noop, child: () => silentLogger() };
@@ -493,7 +533,7 @@ class WhatsAppConnector {
                 this.marcarDesvinculada(tab, 'La linea no tiene sesion activa: hay que volver a vincularla');
             }
         }
-        const { version } = await fetchLatestBaileysVersion();
+        const version = await versionWhatsApp();
 
         // "NetContact CRM" como nombre de plataforma no es un sistema operativo
         // real; WhatsApp parece rechazar casi de inmediato el vinculo por codigo
@@ -501,7 +541,8 @@ class WhatsAppConnector {
         // el preset de Baileys (identificador "real") SOLO para sesiones nuevas
         // sin registrar, para no tocar el fingerprint de las cuentas ya vinculadas.
         const sock = makeWASocket({
-            version,
+            // Nunca pasar version: undefined (rompe todas las lineas)
+            ...(version ? { version } : {}),
             auth: state,
             logger: silentLogger(),
             browser: state.creds.registered ? ['NetContact CRM', 'Chrome', '131.0.0.0'] : Browsers.ubuntu('Chrome'),
@@ -580,6 +621,7 @@ class WhatsAppConnector {
                 const statusCode = lastDisconnect?.error?.output?.statusCode;
                 const loggedOut = statusCode === DisconnectReason.loggedOut;
                 console.log(`[STATE] ${tab.id}: disconnected code=${statusCode} loggedOut=${loggedOut} registered=${Boolean(state.creds.registered)} msg=${lastDisconnect?.error?.message || '-'}`);
+                if (statusCode === 405) invalidarVersionWa(); // WhatsApp rechazo la version: volver a leerla
                 if (this.pendingPairingPhone.has(tab.id)) {
                     console.log(`[PAIRING DEBUG] ${tab.id}:`, JSON.stringify({
                         message: lastDisconnect?.error?.message,
