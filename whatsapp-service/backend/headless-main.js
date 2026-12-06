@@ -973,6 +973,45 @@ class WhatsAppConnector {
         this.registrarEnBase(accountId, key).catch(() => {});
     }
 
+    // Envío ÚNICO de la bienvenida a chats puntuales (p. ej. clientes que escribieron mientras la línea
+    // estaba caída). Lee data/bienvenida-unica.json = [{ accountId, key }], envía la plantilla de
+    // bienvenida a los que siguen sin bienvenida ni respuesta, y renombra el archivo a .hecho para no repetir.
+    // No registra en la Base (eso va aparte).
+    async enviarBienvenidaUnica() {
+        const archivo = path.join(DATA_DIR, 'bienvenida-unica.json');
+        if (!fs.existsSync(archivo)) return;
+        let lista = [];
+        try { lista = JSON.parse(fs.readFileSync(archivo, 'utf8')); } catch (e) { console.error('[BIENVENIDA UNICA] archivo invalido:', e.message); return; }
+        fs.renameSync(archivo, `${archivo}.hecho-${Date.now()}`);
+        const plantilla = this.server?.quickReplies?.find(q => q.autoNuevos);
+        if (!plantilla) { console.warn('[BIENVENIDA UNICA] no hay plantilla de bienvenida: no se envia nada'); return; }
+        for (const { accountId, key } of Array.isArray(lista) ? lista : []) {
+            const chat = this.chats.get(accountId)?.get(key);
+            const sock = this.sockets.get(accountId);
+            if (!chat || !chat.jid || !sock) { console.warn(`[BIENVENIDA UNICA] ${key}: sin chat o sin conexion`); continue; }
+            const lista2 = this.chatMessages.get(accountId)?.get(key) || [];
+            if (chat.bienvenidaEnviada || lista2.some(m => m.fromAgent && m.time >= (lista2.filter(x => !x.fromAgent).pop()?.time || 0))) {
+                console.log(`[BIENVENIDA UNICA] ${key}: ya tiene respuesta, se omite`); continue;
+            }
+            try {
+                const sent = await sock.sendMessage(chat.jid, { text: plantilla.text });
+                if (sent?.key?.id) this.sentByAgent.set(sent.key.id, 'Bienvenida automática');
+                chat.stage = 'attended';
+                chat.attendedBy = 'Bienvenida automática';
+                chat.count = 0;
+                chat.preview = `Bienvenida automática: ${plantilla.text}`;
+                chat.time = Date.now();
+                chat.bienvenidaEnviada = Date.now();
+                this.saveChats(accountId);
+                console.log(`[BIENVENIDA UNICA] ${key}: enviada`);
+            } catch (e) {
+                console.error(`[BIENVENIDA UNICA] ${key}: no se pudo enviar: ${e.message}`);
+            }
+            await new Promise(r => setTimeout(r, 3000 + Math.random() * 3000));
+        }
+        this.scheduleBroadcastQueue(false, true);
+    }
+
     async registrarEnBase(accountId, key, intento = 1) {
         const chat = this.chats.get(accountId)?.get(key);
         // Un alta por cliente y por dia (la Base tambien deduplica por dia + campana)
@@ -2075,6 +2114,8 @@ class WhatsAppConnector {
         setInterval(() => {
             this.scheduleBroadcastQueue();
         }, 5000).unref();
+        // Envío único de bienvenida (data/bienvenida-unica.json), cuando las líneas ya conectaron
+        setTimeout(() => { this.enviarBienvenidaUnica().catch(e => console.error('[BIENVENIDA UNICA]', e.message)); }, 90 * 1000).unref();
         // Cada 20 min se sigue buscando el @usuario de los chats que faltan (150 por linea y vuelta)
         setInterval(async () => {
             for (const id of [...this.sockets.keys()]) {
