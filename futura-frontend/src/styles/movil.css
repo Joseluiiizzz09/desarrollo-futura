@@ -61,6 +61,16 @@
 .movil-modal .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 0 12px; margin-bottom: 14px; border-bottom: 1px solid #e5e7eb; }
 .movil-modal .modal-head-title { font-size: 14px; font-weight: 800; color: #111827; }
 .movil-modal .modal-close { width: 30px; height: 30px; flex: none; border: 0; border-radius: 8px; background: #f3f4f6; color: #374151; font-size: 18px; line-height: 1; cursor: pointer; }
+.movil-ver + .movil-ver { margin-left: 6px; }
+.modal-box.movil-modal-ancho { width: min(760px, 94vw); }
+.movil-sep { grid-column: 1 / -1; padding-top: 4px; border-bottom: 1px solid #e5e7eb; font-size: 10px; font-weight: 800; color: #6b7280; text-transform: uppercase; letter-spacing: .6px; }
+.movil-historial { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid #e5e7eb; display: grid; gap: 14px; font-size: 13px; color: #374151; }
+.movil-historial li { position: relative; overflow-wrap: anywhere; }
+.movil-historial li::before { content: ''; position: absolute; left: -20px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: #111827; box-shadow: 0 0 0 3px #fff; }
+.movil-historial-cab { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 2px; font-size: 12px; }
+.movil-historial-cab span { color: #6b7280; white-space: nowrap; }
+.movil-historial-campo { color: #6b7280; }
+.movil-historial s { color: #9ca3af; }
 .movil-modal .modal-body { padding: 0; }
 .movil-detalle { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 18px; margin: 0; }
 .movil-detalle dt { font-size: 10px; font-weight: 700; color: #6b7280; }

@@ -7,7 +7,7 @@ const express = require('express');
 const router  = express.Router();
 const db      = require('../database');
 const auth    = require('../middleware/auth');
-const { cambioDeEstado, asegurarTabla } = require('../utils/ventasMovil');
+const { cambioDeEstado, asegurarTabla, datosEditados, registrarCambios } = require('../utils/ventasMovil');
 const { vendedoresGrupoFutura, equiposCampoGrupoFutura } = require('../utils/salasGrupoFutura');
 
 asegurarTabla().catch(e => console.error('[ventas-movil] no se pudo preparar la tabla:', e.message || e));
@@ -82,25 +82,78 @@ router.get('/reportes', auth(['jefatura']), async (req, res) => {
   }
 });
 
+// Guarda los cambios de una venta y su historial, en una transacción
+async function actualizar(req, res, cambios) {
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [filas] = await conn.query('SELECT * FROM ventas_movil WHERE id = ? FOR UPDATE', [Number(req.params.id) || 0]);
+    const antes = filas[0];
+    if (!antes) {
+      await conn.rollback();
+      return res.status(404).json({ ok: false, mensaje: 'Venta no encontrada' });
+    }
+    const usuario = req.user.nombre || req.user.usuario || null;
+    if (await registrarCambios(conn, antes, cambios, usuario)) {
+      await conn.query('UPDATE ventas_movil SET ? WHERE id = ?', [{ ...cambios, actualizado_por: usuario }, antes.id]);
+    }
+    await conn.commit();
+    res.json({ ok: true });
+  } catch (e) {
+    await conn.rollback().catch(() => {});
+    console.error('[PATCH /ventas-movil]', e.message || e);
+    res.status(500).json({ ok: false, mensaje: 'Error al actualizar la venta' });
+  } finally {
+    conn.release();
+  }
+}
+
 // PATCH /api/ventas-movil/:id — Seguimiento: { estado?, sec, fechaProgramada, motivo, comentario? }
 router.patch('/:id', auth(['jefatura', 'seguimiento']), async (req, res) => {
   try {
     await asegurarTabla();
-    const cambios = {};
-    if (req.body?.estado !== undefined) {
-      const r = cambioDeEstado(req.body);
-      if (r.error) return res.status(400).json({ ok: false, mensaje: r.error });
-      Object.assign(cambios, r.cambios);
-    }
-    if (req.body?.comentario !== undefined) cambios.comentario = String(req.body.comentario || '').trim().substring(0, 1000) || null;
-    if (!Object.keys(cambios).length) return res.status(400).json({ ok: false, mensaje: 'Nada que actualizar' });
-    cambios.actualizado_por = req.user.nombre || req.user.usuario || null;
-    const [r] = await db.query('UPDATE ventas_movil SET ? WHERE id = ?', [cambios, Number(req.params.id) || 0]);
-    if (!r.affectedRows) return res.status(404).json({ ok: false, mensaje: 'Venta no encontrada' });
-    res.json({ ok: true });
   } catch (e) {
     console.error('[PATCH /ventas-movil]', e.message || e);
-    res.status(500).json({ ok: false, mensaje: 'Error al actualizar la venta' });
+    return res.status(500).json({ ok: false, mensaje: 'Error al actualizar la venta' });
+  }
+  const cambios = {};
+  if (req.body?.estado !== undefined) {
+    const r = cambioDeEstado(req.body);
+    if (r.error) return res.status(400).json({ ok: false, mensaje: r.error });
+    Object.assign(cambios, r.cambios);
+  }
+  if (req.body?.comentario !== undefined) cambios.comentario = String(req.body.comentario || '').trim().substring(0, 1000) || null;
+  if (!Object.keys(cambios).length) return res.status(400).json({ ok: false, mensaje: 'Nada que actualizar' });
+  return actualizar(req, res, cambios);
+});
+
+// PUT /api/ventas-movil/:id/datos — editar los datos del cliente y de la línea
+router.put('/:id/datos', auth(['jefatura', 'seguimiento']), async (req, res) => {
+  const r = datosEditados(req.body || {});
+  if (r.error) return res.status(400).json({ ok: false, mensaje: r.error });
+  try {
+    await asegurarTabla();
+  } catch (e) {
+    console.error('[PUT /ventas-movil/datos]', e.message || e);
+    return res.status(500).json({ ok: false, mensaje: 'Error al actualizar la venta' });
+  }
+  return actualizar(req, res, r.cambios);
+});
+
+// GET /api/ventas-movil/:id/historial — cambios de la venta, del más nuevo al más antiguo
+router.get('/:id/historial', auth(['jefatura', 'seguimiento']), async (req, res) => {
+  try {
+    await asegurarTabla();
+    const id = Number(req.params.id) || 0;
+    const [[venta]] = await db.query("SELECT DATE_FORMAT(created_at, '%Y-%m-%d %H:%i') AS created_at, asesor_nombre FROM ventas_movil WHERE id = ?", [id]);
+    if (!venta) return res.status(404).json({ ok: false, mensaje: 'Venta no encontrada' });
+    const [data] = await db.query(`
+      SELECT id, campo, valor_anterior, valor_nuevo, usuario_nombre, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i') AS created_at
+        FROM ventas_movil_historial WHERE venta_id = ? ORDER BY id DESC LIMIT 500`, [id]);
+    res.json({ ok: true, data, registro: venta });
+  } catch (e) {
+    console.error('[GET /ventas-movil/historial]', e.message || e);
+    res.status(500).json({ ok: false, mensaje: 'Error al obtener el historial' });
   }
 });
 

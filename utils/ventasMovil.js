@@ -53,6 +53,17 @@ function asegurarTabla() {
         INDEX idx_vm_asesor (asesor_id)
       )
     `).then(async () => {
+      // Historial de cambios (hora de Lima: la conexión trabaja en -05:00)
+      await db.query(`CREATE TABLE IF NOT EXISTS ventas_movil_historial (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        venta_id INT NOT NULL,
+        campo VARCHAR(40) NOT NULL,
+        valor_anterior TEXT NULL,
+        valor_nuevo TEXT NULL,
+        usuario_nombre VARCHAR(150) NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_vmh_venta (venta_id)
+      )`);
       const [e] = await db.query("SHOW COLUMNS FROM ventas_movil LIKE 'fecha_entrega'");
       if (!e.length) await db.query('ALTER TABLE ventas_movil ADD COLUMN fecha_entrega DATE NULL, ADD COLUMN tramo_entrega VARCHAR(20) NULL');
       const [c] = await db.query("SHOW COLUMNS FROM ventas_movil LIKE 'sec'");
@@ -132,6 +143,30 @@ async function registrarVentaMovil(v, dueno) {
   return r.insertId;
 }
 
+// Editar datos (Seguimiento / Jefatura): mismos campos y reglas que el formulario
+function datosEditados(body) {
+  const v = limpiarVentaMovil(body);
+  const errores = erroresVentaMovil(v);
+  if (errores) return { error: errores[0] };
+  return { cambios: {
+    tipo_doc: v.tipoDoc, dni: v.dni, nombre: v.nombre, telefono1: v.telefono1, telefono2: v.telefono2 || null, email: v.email,
+    departamento: v.departamento, provincia: v.provincia, distrito: v.distrito, direccion: v.direccion, referencia: v.referencia,
+    coordenadas: v.coordenadas || null, tipo_linea: v.tipoLinea, numero_portar: v.numeroPortar || null, operador_cedente: v.operadorCedente || null,
+    plan: v.planMovil, modalidad: v.modalidad, metodo_pago: v.metodoPago, fecha_entrega: v.fechaEntrega, tramo_entrega: v.tramoEntrega,
+    observacion: v.obs || null,
+  } };
+}
+
+// Guarda en el historial cada campo que cambia (antes → ahora)
+async function registrarCambios(conn, antes, cambios, usuario) {
+  const texto = x => (x === null || x === undefined || x === '' ? null : String(x).slice(0, 2000));
+  const filas = Object.entries(cambios).filter(([c]) => c !== 'actualizado_por')
+    .filter(([c, nuevo]) => texto(antes[c]) !== texto(nuevo))
+    .map(([c, nuevo]) => [antes.id, c, texto(antes[c]), texto(nuevo), usuario]);
+  if (filas.length) await conn.query('INSERT INTO ventas_movil_historial (venta_id, campo, valor_anterior, valor_nuevo, usuario_nombre) VALUES ?', [filas]);
+  return filas.length;
+}
+
 // Seguimiento: { estado, sec, fechaProgramada, motivo } → { cambios } o { error }
 function cambioDeEstado(b) {
   const estado = String(b.estado || '').trim().toUpperCase();
@@ -152,4 +187,4 @@ function cambioDeEstado(b) {
   return { cambios };
 }
 
-module.exports = { cambioDeEstado, asegurarTabla, limpiarVentaMovil, erroresVentaMovil, registrarVentaMovil };
+module.exports = { datosEditados, registrarCambios, cambioDeEstado, asegurarTabla, limpiarVentaMovil, erroresVentaMovil, registrarVentaMovil };
