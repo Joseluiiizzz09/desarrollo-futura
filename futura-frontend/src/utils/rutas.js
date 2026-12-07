@@ -31,7 +31,7 @@ export const CARGO_LABELS = {
   campo: 'Campo',
   supervisor: 'Supervisor',
   supcampo: 'Supervisor Campo',
-  backoffice: 'Back Office',
+  backoffice: 'Back Data',
   validacion: 'Validación',
   grabaciones: 'Grabaciones',
   seguimiento: 'Seguimiento',

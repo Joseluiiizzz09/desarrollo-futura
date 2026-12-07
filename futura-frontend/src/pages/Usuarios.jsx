@@ -36,7 +36,7 @@ const CARGOS = [
   { value: 'campo',          label: 'Campo'            },
   { value: 'supervisor',     label: 'Supervisor'       },
   { value: 'supcampo',       label: 'Supervisor Campo' },
-  { value: 'backoffice',     label: 'Back Office'      },
+  { value: 'backoffice',     label: 'Back Data'        },
   { value: 'validacion',     label: 'Validación'       },
   { value: 'grabaciones',    label: 'Grabaciones'      },
   { value: 'seguimiento',    label: 'Seguimiento'      },

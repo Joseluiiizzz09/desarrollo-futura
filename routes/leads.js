@@ -1439,10 +1439,10 @@ router.patch('/:id/datos-back', auth(ROLES_BO), async (req, res) => {
     valores.push(req.params.id);
     const [result] = await db.query(`UPDATE leads SET ${campos.join(', ')} WHERE id=?`, valores);
     if (!result.affectedRows) return res.status(404).json({ ok: false, mensaje: 'Lead no encontrado' });
-    res.json({ ok: true, mensaje: 'Datos de Back Office guardados' });
+    res.json({ ok: true, mensaje: 'Datos de Back Data guardados' });
   } catch(e) {
     console.error(e);
-    res.status(500).json({ ok: false, mensaje: 'Error al guardar datos de Back Office' });
+    res.status(500).json({ ok: false, mensaje: 'Error al guardar datos de Back Data' });
   }
 });
 
