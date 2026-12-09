@@ -739,7 +739,9 @@ function renderAccountsTable(accounts) {
         tr.innerHTML = `
             <td><strong>${escapeHtml(acc.title || acc.id)}</strong></td>
             <td><code>${escapeHtml(acc.id)}</code></td>
-            <td>${acc.telefono ? `<strong>+${escapeHtml(acc.telefono)}</strong>` : '<span style="color:#94a3b8;">--</span>'}</td>
+            <td>${!acc.telefono ? '<span style="color:#94a3b8;">--</span>'
+                : acc.status === 'connected' ? `<strong>+${escapeHtml(acc.telefono)}</strong>`
+                : `<strong style="color:#94a3b8;" title="Último número vinculado (la línea no está conectada)">+${escapeHtml(acc.telefono)}</strong>`}</td>
             <td>${modBadge}</td>
             <td>${statusBadge}</td>
             <td>

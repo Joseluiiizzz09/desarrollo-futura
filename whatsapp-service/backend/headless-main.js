@@ -351,6 +351,19 @@ class WhatsAppConnector {
 
     saveTabs() { writeJson(TABS_FILE, this.tabs); }
 
+    // Numero de la linea aunque no este conectada: la sesion de Baileys guarda el
+    // numero vinculado (creds.me.id) hasta que se re-vincula o se borra la linea.
+    // La linea del CRM (API oficial de Meta) no lo conoce: va en CRM_WA_TELEFONO.
+    telefonoGuardado(accountId) {
+        if (accountId === CRM_TAB_ID) return String(process.env.CRM_WA_TELEFONO || '').replace(/\D/g, '') || null;
+        try {
+            const creds = JSON.parse(fs.readFileSync(path.join(AUTH_DIR, String(accountId), 'creds.json'), 'utf8'));
+            return String(creds?.me?.id || '').split(/[:@]/)[0] || null;
+        } catch {
+            return null;
+        }
+    }
+
     // Sin esto, cada reinicio del servicio (deploy, crash, systemctl restart)
     // borraba TODA la bandeja de chats de memoria. Se guarda en disco con
     // debounce (2s) para no escribir en cada mensaje individual.
@@ -2088,7 +2101,10 @@ class WhatsAppConnector {
             onGetMensajesSala: (chatKey, limit) => this.getMensajesSala(chatKey, limit),
             onLeerSala: chatKey => this.leerSala(chatKey),
             onEnviarSala: (chatKey, text, agentName) => this.enviarSala(chatKey, text, agentName),
-            onGetAccountStatus: async id => this.states.get(id) || { status: 'offline', qrData: null },
+            onGetAccountStatus: async id => {
+                const st = this.states.get(id) || { status: 'offline', qrData: null };
+                return { ...st, telefono: st.telefono || this.telefonoGuardado(id) };
+            },
             onGetAccountQr: async id => this.states.get(id) || { status: 'offline', qrData: null },
             onResetAccountSession: id => this.resetAccount(id),
             onRequestPairingCode: (id, phone) => this.requestPairingCode(id, phone),
