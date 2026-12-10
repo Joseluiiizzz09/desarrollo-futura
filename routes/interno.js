@@ -278,4 +278,108 @@ router.post('/desbloquear-formulario', verificarClaveInternaGrupoFutura, (req, r
   res.json({ ok: true });
 });
 
+// ==================== BASE DE GRUPO FUTURA ====================
+// Grupo Futura envía aquí los números de su Base que no terminaron en venta
+// (todo menos VENTA CERRADA e INSTALADO) con un día de espera. Entran como
+// números nuevos del día, sin asesor y sin tipificar, para que Back Data los
+// asigne. La última tipificación de Grupo Futura queda en el historial.
+// Si el número ya está en la Base de FUTURA (cualquier fecha) no se agrega.
+let promesaColumnaOrigenLead;
+function asegurarColumnaOrigenLead() {
+  if (!promesaColumnaOrigenLead) {
+    promesaColumnaOrigenLead = (async () => {
+      await db.query(`ALTER TABLE leads ADD COLUMN origen_gf_lead_id INT NULL`)
+        .catch(err => { if (err.code !== 'ER_DUP_FIELDNAME') throw err; });
+      await db.query(`ALTER TABLE leads ADD UNIQUE INDEX uq_leads_origen_gf (origen_gf_lead_id)`)
+        .catch(err => { if (err.code !== 'ER_DUP_KEYNAME') throw err; });
+    })().catch(error => { promesaColumnaOrigenLead = null; throw error; });
+  }
+  return promesaColumnaOrigenLead;
+}
+
+function normalizarNumeroBase(valor) {
+  return String(valor || '').replace(/[\s\-()+.]/g, '');
+}
+
+// POST /api/interno/leads-grupo-futura
+// Body: { leads: [{ origenId, campana, distrito, n1, n2, usuario_whatsapp, tipo_contacto,
+//                   direccion, coordenadas, fecha, tipif_vend, asesor_nombre }] }
+// Respuesta: { ok, resultados: [{ origenId, estado: 'creado'|'duplicado'|'invalido', id? }] }
+router.post('/leads-grupo-futura', verificarClaveInternaGrupoFutura, async (req, res) => {
+  try {
+    const lista = Array.isArray(req.body?.leads) ? req.body.leads : null;
+    if (!lista || !lista.length) return res.status(400).json({ ok: false, mensaje: 'Faltan los leads' });
+    if (lista.length > 200) return res.status(400).json({ ok: false, mensaje: 'Máximo 200 leads por envío' });
+    await asegurarColumnaOrigenLead();
+
+    const texto = (x, max) => String(x ?? '').trim().substring(0, max);
+    const fechaHoy = fechaPeruHoy();
+    const hora = horaPeruAhora();
+    const vistosN1 = new Set();
+    const vistosUsuario = new Set();
+    const resultados = [];
+
+    for (const l of lista) {
+      const origenId = Number(l?.origenId);
+      if (!Number.isInteger(origenId) || origenId <= 0) { resultados.push({ origenId: l?.origenId, estado: 'invalido' }); continue; }
+      const n1 = texto(l.n1, 20);
+      const n1Norm = normalizarNumeroBase(n1);
+      const usuario = texto(l.usuario_whatsapp, 100).replace(/^@+/, '');
+      if (!n1Norm && !usuario) { resultados.push({ origenId, estado: 'invalido' }); continue; }
+
+      // Ya llegó antes (reintento de Grupo Futura)
+      const [previo] = await db.query('SELECT id FROM leads WHERE origen_gf_lead_id = ? LIMIT 1', [origenId]);
+      if (previo.length) { resultados.push({ origenId, estado: 'creado', id: previo[0].id }); continue; }
+
+      // Duplicado: el número (o el usuario de WhatsApp) ya está en la Base
+      let duplicado = false;
+      if (n1Norm) {
+        if (vistosN1.has(n1Norm)) duplicado = true;
+        else {
+          const [ex] = await db.query('SELECT id FROM leads WHERE n1_normalizado = ? LIMIT 1', [n1Norm]);
+          duplicado = ex.length > 0;
+        }
+      } else {
+        if (vistosUsuario.has(usuario.toLowerCase())) duplicado = true;
+        else {
+          const [ex] = await db.query('SELECT id FROM leads WHERE usuario_whatsapp = ? LIMIT 1', [usuario]);
+          duplicado = ex.length > 0;
+        }
+      }
+      if (n1Norm) vistosN1.add(n1Norm); else vistosUsuario.add(usuario.toLowerCase());
+      if (duplicado) { resultados.push({ origenId, estado: 'duplicado' }); continue; }
+
+      const tipifGF = texto(l.tipif_vend, 100);
+      const historial = JSON.stringify([{
+        tipo: 'CARGA', cargadoPor: 'Grupo Futura', hora, fecha: fechaHoy,
+        motivo: `Viene de la Base de Grupo Futura (${texto(l.fecha, 10) || 'sin fecha'})`
+          + (tipifGF ? ` · última tipificación allá: ${tipifGF}` : ' · sin tipificar allá')
+          + (l.asesor_nombre ? ` · asesor: ${texto(l.asesor_nombre, 150)}` : ''),
+        origenCarga: 'Grupo Futura', origenUsuario: 'sistema-grupofutura',
+      }]);
+      const tipoContacto = texto(l.tipo_contacto, 20).toUpperCase() || 'LLAMADA';
+      try {
+        const [r] = await db.query(`
+          INSERT INTO leads (campana, distrito, n1, n2, usuario_whatsapp, tipo_contacto, direccion, coordenadas,
+                             fecha, sin_asignar, historial, rotaciones, creado_por_nombre, creado_por_usuario, origen_gf_lead_id)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 0, 'Grupo Futura', 'sistema-grupofutura', ?)
+        `, [texto(l.campana, 100), texto(l.distrito, 100), n1, texto(l.n2, 20) || null, usuario, tipoContacto,
+            texto(l.direccion, 2000) || null, texto(l.coordenadas, 255), fechaHoy, historial, origenId]);
+        resultados.push({ origenId, estado: 'creado', id: r.insertId });
+      } catch (e) {
+        if (e.code === 'ER_DUP_ENTRY') {
+          const [ya] = await db.query('SELECT id FROM leads WHERE origen_gf_lead_id = ? LIMIT 1', [origenId]);
+          resultados.push({ origenId, estado: 'creado', id: ya[0]?.id });
+        } else throw e;
+      }
+    }
+    const creados = resultados.filter(r => r.estado === 'creado').length;
+    console.log(`[interno/leads-grupo-futura] ${lista.length} recibidos, ${creados} agregados a la Base`);
+    res.json({ ok: true, resultados });
+  } catch (e) {
+    console.error('[interno/leads-grupo-futura] Error:', e);
+    res.status(500).json({ ok: false, mensaje: 'Error al recibir la Base de Grupo Futura' });
+  }
+});
+
 module.exports = router;
