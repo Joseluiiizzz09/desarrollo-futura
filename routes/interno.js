@@ -284,6 +284,7 @@ router.post('/desbloquear-formulario', verificarClaveInternaGrupoFutura, (req, r
 // números nuevos del día, sin asesor y sin tipificar, para que Back Data los
 // asigne. La última tipificación de Grupo Futura queda en el historial.
 // Si el número ya está en la Base de FUTURA (cualquier fecha) no se agrega.
+const CAMPANA_GF = 'CRL';
 let promesaColumnaOrigenLead;
 function asegurarColumnaOrigenLead() {
   if (!promesaColumnaOrigenLead) {
@@ -292,10 +293,13 @@ function asegurarColumnaOrigenLead() {
         .catch(err => { if (err.code !== 'ER_DUP_FIELDNAME') throw err; });
       await db.query(`ALTER TABLE leads ADD UNIQUE INDEX uq_leads_origen_gf (origen_gf_lead_id)`)
         .catch(err => { if (err.code !== 'ER_DUP_KEYNAME') throw err; });
+      // Todos los números que vienen de Grupo Futura van en la campaña CRL
+      await db.query(`UPDATE leads SET campana = ? WHERE origen_gf_lead_id IS NOT NULL AND campana <> ?`, [CAMPANA_GF, CAMPANA_GF]);
     })().catch(error => { promesaColumnaOrigenLead = null; throw error; });
   }
   return promesaColumnaOrigenLead;
 }
+asegurarColumnaOrigenLead().catch(e => console.error('[interno/leads-grupo-futura] columna origen:', e.message || e));
 
 function normalizarNumeroBase(valor) {
   return String(valor || '').replace(/[\s\-()+.]/g, '');
@@ -352,7 +356,7 @@ router.post('/leads-grupo-futura', verificarClaveInternaGrupoFutura, async (req,
       const tipifGF = texto(l.tipif_vend, 100);
       const historial = JSON.stringify([{
         tipo: 'CARGA', cargadoPor: 'Grupo Futura', hora, fecha: fechaHoy,
-        motivo: `Viene de la Base de Grupo Futura (${texto(l.fecha, 10) || 'sin fecha'})`
+        motivo: `Viene de la Base de Grupo Futura (${texto(l.campana, 100) || 'sin campaña'}, ${texto(l.fecha, 10) || 'sin fecha'})`
           + (tipifGF ? ` · última tipificación allá: ${tipifGF}` : ' · sin tipificar allá')
           + (l.asesor_nombre ? ` · asesor: ${texto(l.asesor_nombre, 150)}` : ''),
         origenCarga: 'Grupo Futura', origenUsuario: 'sistema-grupofutura',
@@ -363,7 +367,7 @@ router.post('/leads-grupo-futura', verificarClaveInternaGrupoFutura, async (req,
           INSERT INTO leads (campana, distrito, n1, n2, usuario_whatsapp, tipo_contacto, direccion, coordenadas,
                              fecha, sin_asignar, historial, rotaciones, creado_por_nombre, creado_por_usuario, origen_gf_lead_id)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 0, 'Grupo Futura', 'sistema-grupofutura', ?)
-        `, [texto(l.campana, 100), texto(l.distrito, 100), n1, texto(l.n2, 20) || null, usuario, tipoContacto,
+        `, [CAMPANA_GF, texto(l.distrito, 100), n1, texto(l.n2, 20) || null, usuario, tipoContacto,
             texto(l.direccion, 2000) || null, texto(l.coordenadas, 255), fechaHoy, historial, origenId]);
         resultados.push({ origenId, estado: 'creado', id: r.insertId });
       } catch (e) {
