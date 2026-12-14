@@ -91,6 +91,21 @@ function limpiarVentaMovil(v) {
   return out;
 }
 
+// Varios números a portar con los mismos datos: cada número es una venta aparte
+// (tiene su propia SEC y su propio estado). Devuelve { numeros } o { error }.
+const MAX_NUMEROS_PORTAR = 20;
+function numerosAPortar(v, adicionales) {
+  if (v.tipoLinea !== 'PORTABILIDAD') return { numeros: [''] };
+  const extra = (Array.isArray(adicionales) ? adicionales : []).map(n => String(n ?? '').trim()).filter(Boolean);
+  const numeros = [v.numeroPortar, ...extra];
+  if (numeros.length > MAX_NUMEROS_PORTAR) return { error: `Se pueden portar hasta ${MAX_NUMEROS_PORTAR} números por envío` };
+  const malo = numeros.find(n => !/^9\d{8}$/.test(n));
+  if (malo !== undefined) return { error: `El número a portar "${malo.slice(0, 15)}" debe ser un celular de 9 números` };
+  const repetido = numeros.find((n, i) => numeros.indexOf(n) !== i);
+  if (repetido) return { error: `El número ${repetido} está repetido` };
+  return { numeros };
+}
+
 function erroresVentaMovil(v) {
   const porta = v.tipoLinea === 'PORTABILIDAD';
   return validar([
@@ -127,7 +142,8 @@ function erroresVentaMovil(v) {
   ]);
 }
 
-async function registrarVentaMovil(v, dueno) {
+// Registra una venta por cada número, todas juntas (o se guardan todas o ninguna)
+async function registrarVentaMovil(v, dueno, numeros = [v.numeroPortar]) {
   await asegurarTabla();
   const fila = {
     asesor_id: dueno.id, asesor_nombre: dueno.nombre, sala: dueno.sala || null,
@@ -139,7 +155,8 @@ async function registrarVentaMovil(v, dueno) {
     plan: v.planMovil, modalidad: v.modalidad, metodo_pago: v.metodoPago,
     fecha_entrega: v.fechaEntrega, tramo_entrega: v.tramoEntrega, observacion: v.obs || null,
   };
-  const [r] = await db.query('INSERT INTO ventas_movil SET ?', [fila]);
+  const filas = numeros.map(n => Object.values({ ...fila, numero_portar: n || null }));
+  const [r] = await db.query('INSERT INTO ventas_movil (??) VALUES ?', [Object.keys(fila), filas]);
   return r.insertId;
 }
 
@@ -187,4 +204,4 @@ function cambioDeEstado(b) {
   return { cambios };
 }
 
-module.exports = { datosEditados, registrarCambios, cambioDeEstado, asegurarTabla, limpiarVentaMovil, erroresVentaMovil, registrarVentaMovil };
+module.exports = { datosEditados, registrarCambios, cambioDeEstado, asegurarTabla, limpiarVentaMovil, erroresVentaMovil, numerosAPortar, registrarVentaMovil };

@@ -16,7 +16,7 @@ const rateLimit = require('express-rate-limit');
 const db        = require('../database');
 const { errorTelefonoReferencia } = require('../utils/telefono');
 const { OFERTA_DEFECTO, errorOferta } = require('../utils/ofertas');
-const { asegurarTabla: asegurarTablaMovil, limpiarVentaMovil, erroresVentaMovil, registrarVentaMovil } = require('../utils/ventasMovil');
+const { asegurarTabla: asegurarTablaMovil, limpiarVentaMovil, erroresVentaMovil, numerosAPortar, registrarVentaMovil } = require('../utils/ventasMovil');
 const { validar, errorTexto, errorEmail, errorDni, errorFecha, errorEnteroPositivo, errorEnum, TIPO_DOC_OK } = require('../middleware/validar');
 
 const { equiposCampoGrupoFutura, vendedoresGrupoFutura } = require('../utils/salasGrupoFutura');
@@ -426,13 +426,13 @@ async function ventasClaroDe(usuarios, nombres, limite = 200) {
   await asegurarTablaMovil();
   const [[fija], [movil]] = await Promise.all([
     consulta('ventas', 'v.paquete, v.claro_hogar, v.estado_grab, v.fecha_programada, v.obs_validacion, v.obs_programacion'),
-    consulta('ventas_movil', 'v.tipo_linea, v.plan, v.comentario, v.motivo, v.fecha_programada'),
+    consulta('ventas_movil', 'v.tipo_linea, v.numero_portar, v.plan, v.comentario, v.motivo, v.fecha_programada'),
   ]);
   const de = v => ({ vendedorUsuario: String(v.vend_usuario || '').toLowerCase(), vendedorNombre: v.vend_nombre || v.asesor_nombre || '' });
   return [
     ...fija.map(v => filaVenta(v, 'CLARO', { origen: 'fu', campos: de(v) })),
     ...movil.map(v => filaVenta(v, 'CLARO', { origen: 'movil', campos: {
-      ...de(v), servicio: 'MOVIL', paquete: `${v.tipo_linea} · Plan S/ ${v.plan}`,
+      ...de(v), servicio: 'MOVIL', paquete: `${v.tipo_linea}${v.numero_portar ? ` ${v.numero_portar}` : ''} · Plan S/ ${v.plan}`,
       estado: v.estado.replace(/ /g, '_'), nota: String(v.comentario || '').substring(0, 200), comentario: '', motivo: v.motivo || '',
     } })),
   ];
@@ -593,6 +593,8 @@ router.post(['/venta', '/venta-claro'], limiteEnvio, async (req, res) => {
     if (errores) return res.status(400).json({ ok: false, mensaje: errores[0], errores });
     const errorTel = errorTelefonos(v);
     if (errorTel) return res.status(400).json({ ok: false, mensaje: errorTel });
+    const portar = esMovil ? numerosAPortar(v, req.body.venta?.numerosAdicionales) : {};
+    if (portar.error) return res.status(400).json({ ok: false, mensaje: portar.error });
     const vendedorId = Number(m[2]);
 
     if (vaAGrupoFutura) {
@@ -633,8 +635,8 @@ router.post(['/venta', '/venta-claro'], limiteEnvio, async (req, res) => {
     }
     if (!dueno) return res.status(400).json({ ok: false, mensaje: 'No se encontró tu usuario. Vuelve a ingresar.' });
     if (esMovil) {
-      const id = await registrarVentaMovil(v, dueno);
-      console.log(`[publico/venta] venta móvil ${id} -> ${dueno.id ? `usuario ${dueno.id}` : dueno.nombre}`);
+      const id = await registrarVentaMovil(v, dueno, portar.numeros);
+      console.log(`[publico/venta] venta móvil ${id}${portar.numeros.length > 1 ? ` (${portar.numeros.length} números)` : ''} -> ${dueno.id ? `usuario ${dueno.id}` : dueno.nombre}`);
       return res.json({ ok: true });
     }
     const [result] = await db.query(`

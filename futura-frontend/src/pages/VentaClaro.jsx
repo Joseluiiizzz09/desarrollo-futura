@@ -30,7 +30,7 @@ const CANTIDADES = ['0', '1', '2', '3', '4', '5']
 const DATOS_SERVICIO = {
   cuotaInstalacion:'', hogar:'', paquete:'', predio:'', tec:'', full:'', cantDecos:'0', cantMesh:'', meshCableado:'', plano:'', obs:'', adicionales:[],
   tipoOferta:OFERTA_DEFECTO, biometria:'', biometriaTipo:'', sot:'', regionWin:'', winTipoPlan:'', winServicio:'',
-  servicio:'', referencia:'', tipoLinea:'', numeroPortar:'', operadorCedente:'', planMovil:'', modalidad:'', metodoPago:'', fechaEntrega:'', tramoEntrega:'',
+  servicio:'', referencia:'', tipoLinea:'', numeroPortar:'', numerosAdicionales:[], operadorCedente:'', planMovil:'', modalidad:'', metodoPago:'', fechaEntrega:'', tramoEntrega:'',
 }
 const VACIO = {
   operador:'',
@@ -126,6 +126,9 @@ const esRuc20 = paquete => /^RUC\s*20/i.test(String(paquete || '').trim())
 
 // Qué falta en cada paso (mensajes simples)
 // CLARO MÓVIL (portabilidad o alta nueva); la otra opción de Claro es Fija (hogar)
+// Portabilidad de varios números con los mismos datos: cada número es una venta
+const MAX_NUMEROS_PORTAR = 20
+const numerosDe = f => f.tipoLinea === 'PORTABILIDAD' ? [f.numeroPortar, ...f.numerosAdicionales.filter(Boolean)] : []
 const esClaroMovil = f => f.operador === 'CLARO' && f.servicio === 'MOVIL'
 // CLARO con biometría (no la aislada): la venta ya tiene SOT. Solo se piden
 // los teléfonos y el correo; sin dirección ni servicio (plan, paquete…).
@@ -176,7 +179,10 @@ function faltantes(paso, f) {
     if (movil) {
       pedir(f.tipoLinea, 'Tipo de línea')
       if (f.tipoLinea === 'PORTABILIDAD') {
-        if (!/^9\d{8}$/.test(f.numeroPortar)) req.push('El número a portar debe ser un celular de 9 números')
+        const numeros = numerosDe(f)
+        if (numeros.some(n => !/^9\d{8}$/.test(n))) req.push(numeros.length > 1 ? 'Cada número a portar debe ser un celular de 9 números' : 'El número a portar debe ser un celular de 9 números')
+        const repetido = numeros.find((n, i) => n && numeros.indexOf(n) !== i)
+        if (repetido) req.push(`El número ${repetido} está repetido`)
         pedir(f.operadorCedente, 'Operador cedente')
       }
       pedir(f.planMovil, 'Plan')
@@ -265,6 +271,9 @@ const ESTILOS = `
 .vc-ok .icono { width:84px; height:84px; border-radius:50%; background:#111827; color:#fff; font-size:46px; line-height:84px; margin:0 auto 16px; }
 .vc-ok h2 { margin-bottom:8px; }
 .vc-ok .vc-ayuda { color:#6b7280; margin-bottom:18px; }
+.vc-num-fila { display:flex; gap:8px; }
+.vc-num-fila input { flex:1; min-width:0; }
+.vc-num-fila .vc-btn { padding:12px 16px; font-size:16px; }
 .vc-pass { position:relative; }
 .vc-pass input { padding-right:96px; }
 .vc-pass button { position:absolute; right:8px; top:50%; transform:translateY(-50%); border:none; background:#f3f4f6; color:#374151; font-size:15px; font-weight:700; padding:9px 12px; border-radius:9px; cursor:pointer; font-family:inherit; }
@@ -957,7 +966,7 @@ export default function VentaClaro() {
     ['Coordenadas', f.coordenadas],
     ...(esMovil ? [
       ['Tipo de línea', textoDe(TIPOS_LINEA, f.tipoLinea)],
-      ...(f.tipoLinea === 'PORTABILIDAD' ? [['Número a portar', f.numeroPortar], ['Operador cedente', textoDe(CEDENTES, f.operadorCedente)]] : []),
+      ...(f.tipoLinea === 'PORTABILIDAD' ? [[numerosDe(f).length > 1 ? `Números a portar (${numerosDe(f).length} ventas)` : 'Número a portar', numerosDe(f).join(', ')], ['Operador cedente', textoDe(CEDENTES, f.operadorCedente)]] : []),
       ['Plan', f.planMovil && `S/ ${f.planMovil}`], ['Modalidad', textoDe(MODALIDADES, f.modalidad)], ['Método de pago', textoDe(METODOS_PAGO, f.metodoPago)],
       ['Fecha de entrega', f.fechaEntrega.split('-').reverse().join('/')], ['Tramo de entrega', textoDe(TRAMOS_ENTREGA, f.tramoEntrega)],
     ] : esClaro ? [
@@ -996,6 +1005,7 @@ export default function VentaClaro() {
             <h2>¡Venta enviada!</h2>
             <p className="vc-ayuda" style={{ fontSize: 19 }}>
               La venta <b>{esClaro ? `CLARO ${esMovil ? 'MÓVIL' : 'FIJA'}` : f.operador}</b> de <b>{f.nombre}</b>{f.dni ? <> con <b>{f.tipoDoc || 'DNI'} {f.dni}</b></> : null} quedó registrada a nombre de <b>{vendedor?.nombre}</b>
+              {esMovil && numerosDe(f).length > 1 && <>: <b>{numerosDe(f).length} ventas</b>, una por cada número ({numerosDe(f).join(', ')})</>}
               {esClaroFija ? ' y pasó a Validación.' : '.'}
             </p>
             {paseFotos && (
@@ -1199,9 +1209,25 @@ export default function VentaClaro() {
                 <div className="vc-icono">{paso + 1}</div>
                 <div><h2>Línea móvil CLARO</h2><p className="vc-ayuda">Lo que contrató el cliente.</p></div>
               </div>
-              <Campo label="Tipo de línea"><Opciones valor={f.tipoLinea} opciones={TIPOS_LINEA} onChange={v => setF(p => ({ ...p, tipoLinea: v, ...(v === 'PORTABILIDAD' ? {} : { numeroPortar: '', operadorCedente: '' }) }))} /></Campo>
+              <Campo label="Tipo de línea"><Opciones valor={f.tipoLinea} opciones={TIPOS_LINEA} onChange={v => setF(p => ({ ...p, tipoLinea: v, ...(v === 'PORTABILIDAD' ? {} : { numeroPortar: '', numerosAdicionales: [], operadorCedente: '' }) }))} /></Campo>
               {f.tipoLinea === 'PORTABILIDAD' && (<>
                 <Campo label="Número a portar"><input type="tel" inputMode="numeric" value={f.numeroPortar} onChange={e => set('numeroPortar', e.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="9XXXXXXXX" autoComplete="off" /></Campo>
+                {f.numerosAdicionales.map((n, i) => (
+                  <Campo key={i} label={`Número a portar ${i + 2}`}>
+                    <div className="vc-num-fila">
+                      <input type="tel" inputMode="numeric" aria-label={`Número a portar ${i + 2}`} autoFocus={!n} value={n} placeholder="9XXXXXXXX" autoComplete="off"
+                        onChange={e => { const v = e.target.value.replace(/\D/g, '').slice(0, 9); setF(p => ({ ...p, numerosAdicionales: p.numerosAdicionales.map((x, j) => j === i ? v : x) })) }} />
+                      <button type="button" className="vc-btn vc-btn-sec" aria-label={`Quitar número ${i + 2}`}
+                        onClick={() => setF(p => ({ ...p, numerosAdicionales: p.numerosAdicionales.filter((_, j) => j !== i) }))}>Quitar</button>
+                    </div>
+                  </Campo>
+                ))}
+                {f.numerosAdicionales.length < MAX_NUMEROS_PORTAR - 1 && (
+                  <div className="vc-campo">
+                    <button type="button" className="vc-btn vc-btn-ubic" style={{ marginBottom: 6 }} onClick={() => setF(p => ({ ...p, numerosAdicionales: [...p.numerosAdicionales, ''] }))}>+ Agregar otro número</button>
+                    <p className="vc-ayuda">Se registra una venta por cada número, con los mismos datos del cliente, operador cedente, plan y entrega.</p>
+                  </div>
+                )}
                 <Campo label="Operador cedente"><Opciones valor={f.operadorCedente} opciones={CEDENTES} onChange={v => set('operadorCedente', v)} /></Campo>
               </>)}
               <Campo label="Plan">
