@@ -93,6 +93,7 @@ function fechaHoy() {
 function mesActual() { return fechaHoy().slice(0,7) }
 function getMesLabel(o=0) { const d=new Date(); d.setMonth(d.getMonth()-o); return d.toLocaleString('es-PE',{month:'long',year:'numeric'}) }
 function getMesClave(o=0) { const d=new Date(); d.setMonth(d.getMonth()-o); return d.toISOString().slice(0,7) }
+function nombreMesLargo(m) { const t = new Date(`${m}-15T12:00:00`).toLocaleString('es-PE',{month:'long',year:'numeric'}); return t.charAt(0).toUpperCase()+t.slice(1) }
 function formatF(f) { if(!f)return'—'; const p=f.split('-'); return `${p[2]}/${p[1]}/${p[0]}` }
 function etiquetaFlujo(valor, fallback='PENDIENTE') {
   const texto = String(valor || '').trim()
@@ -226,6 +227,8 @@ export default function Supervisor({ area = 'supervisor' }) {
   // â”€â”€ Equipo â”€â”€
   const [equipoBuscar,      setEquipoBuscar]      = useState('')
   const [equipoFiltroEstado,setEquipoFiltroEstado] = useState('')
+  // Mes de la sección Asesores (tarjetas y detalle). '' = todo el historial.
+  const [equipoMes,         setEquipoMes]         = useState(() => mesActual())
 
   // â”€â”€ Panel agregar venta â”€â”€
   const [panelNV, setPanelNV] = useState(false)
@@ -934,6 +937,16 @@ export default function Supervisor({ area = 'supervisor' }) {
                   <option value="1">Activos</option>
                   <option value="0">Inactivos</option>
                 </select>
+                <select
+                  aria-label="Mes"
+                  value={equipoMes}
+                  onChange={e=>setEquipoMes(e.target.value)}
+                  className="eq-filter-select"
+                >
+                  {[...new Set([mesActual(), ...todasVentas.map(v=>(v._fecha||'').slice(0,7)).filter(Boolean)])].sort().reverse()
+                    .map(m=><option key={m} value={m}>{nombreMesLargo(m)}</option>)}
+                  <option value="">Todo el historial</option>
+                </select>
               </div>
             </div>
 
@@ -975,9 +988,11 @@ export default function Supervisor({ area = 'supervisor' }) {
                   {lista.map(a => {
                     const mis  = todasVentas.filter(v=>v.asesor===a.nombre)
                     const hoyV = mis.filter(v=>v._fecha===hoy).length
-                    const mesV = mis.filter(v=>v._fecha&&v._fecha.startsWith(mesActual())).length
-                    const inst = mis.filter(ventaAlcanzoInstalacion).length
-                    const conv = mis.length?Math.round(inst/mis.length*100):0
+                    // MES / INST. / CONV. son del mes elegido arriba
+                    const delMes = equipoMes ? mis.filter(v=>v._fecha&&v._fecha.startsWith(equipoMes)) : mis
+                    const mesV = delMes.length
+                    const inst = delMes.filter(ventaAlcanzoInstalacion).length
+                    const conv = mesV?Math.round(inst/mesV*100):0
                     return (
                       <div key={a.id} className="eq-card">
 
@@ -1003,7 +1018,7 @@ export default function Supervisor({ area = 'supervisor' }) {
                         <div className="eq-metrics">
                           {[
                             ['HOY',   hoyV,       '#374151'],
-                            ['MES',   mesV,       '#2563eb'],
+                            [equipoMes?'MES':'VENTAS', mesV, '#2563eb'],
                             ['INST.', inst,       '#16a34a'],
                             ['CONV.', `${conv}%`, '#7c3aed'],
                           ].map(([label, value, color]) => (
@@ -1190,10 +1205,15 @@ export default function Supervisor({ area = 'supervisor' }) {
         if (!a) return null
         const mis  = todasVentas.filter(v=>v.asesor===a.nombre)
         const hoyV = mis.filter(v=>v._fecha===fechaHoy()).length
-        const mesV = mis.filter(v=>v._fecha&&v._fecha.startsWith(mesActual())).length
-        const inst = mis.filter(ventaAlcanzoInstalacion).length
-        const conv = mis.length?Math.round(inst/mis.length*100):0
-        const ult5 = [...mis].sort((a,b)=>b._fecha.localeCompare(a._fecha)).slice(0,5)
+        // Mismo mes que la sección Asesores ('' = todo el historial). "Hoy"
+        // siempre es de hoy.
+        const mesSel = equipoMes
+        const meses = [...new Set([mesActual(), ...todasVentas.map(v=>(v._fecha||'').slice(0,7)).filter(Boolean)])].sort().reverse()
+        const delMes = mesSel ? mis.filter(v=>v._fecha&&v._fecha.startsWith(mesSel)) : mis
+        const mesV = delMes.length
+        const inst = delMes.filter(ventaAlcanzoInstalacion).length
+        const conv = mesV?Math.round(inst/mesV*100):0
+        const ult5 = [...delMes].sort((a,b)=>b._fecha.localeCompare(a._fecha)).slice(0,5)
         return (
           <div style={{display:'flex',position:'fixed',inset:0,background:'rgba(0,0,0,.4)',zIndex:500,alignItems:'center',justifyContent:'center'}} onClick={e=>{if(e.target===e.currentTarget)setModalAsesor({open:false,nombre:''})}}>
             <div style={{background:'#fff',borderRadius:18,width:'min(500px,94vw)',maxHeight:'90vh',overflowY:'auto',boxShadow:'0 24px 60px rgba(0,0,0,.2)'}}>
@@ -1203,18 +1223,22 @@ export default function Supervisor({ area = 'supervisor' }) {
               </div>
               <div style={{padding:'20px 22px'}}>
                 <div style={{display:'flex',alignItems:'center',gap:14,marginBottom:18}}>
-                  <div style={{width:60,height:60,borderRadius:'50%',background:colorFor(a.nombre),display:'flex',alignItems:'center',justifyContent:'center',fontSize:20,fontWeight:700,color:'#fff'}}>{iniciales(a.nombre)}</div>
+                  <div style={{flexShrink:0,width:60,height:60,borderRadius:'50%',background:colorFor(a.nombre),display:'flex',alignItems:'center',justifyContent:'center',fontSize:20,fontWeight:700,color:'#fff'}}>{iniciales(a.nombre)}</div>
                   <div><div style={{fontSize:16,fontWeight:800}}>{a.nombre}</div><div style={{fontSize:12,color:'#9ca3af'}}>@{a.usuario||'—'} · {a.sala||'—'}</div></div>
+                  <select aria-label="Mes" value={mesSel} onChange={e=>setEquipoMes(e.target.value)} style={{marginLeft:'auto',padding:'6px 10px',border:'1px solid #e5e7eb',borderRadius:8,fontSize:12,fontWeight:600,color:'#374151',background:'#fff',cursor:'pointer'}}>
+                    {meses.map(m=><option key={m} value={m}>{nombreMesLargo(m)}</option>)}
+                    <option value="">Todo el historial</option>
+                  </select>
                 </div>
                 <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:10,marginBottom:18}}>
-                  {[['Hoy',hoyV,'#111827'],['Este mes',mesV,'#2563eb'],['Instaladas',inst,'#16a34a'],['Conv.',conv+'%','#7c3aed']].map(([l,v,c])=>(
+                  {[['Hoy',hoyV,'#111827'],[mesSel===mesActual()?'Este mes':mesSel?'Ventas del mes':'Ventas',mesV,'#2563eb'],['Instaladas',inst,'#16a34a'],['Conv.',conv+'%','#7c3aed']].map(([l,v,c])=>(
                     <div key={l} style={{background:'#f9fafb',borderRadius:10,padding:12,textAlign:'center'}}>
                       <div style={{fontSize:22,fontWeight:800,color:c}}>{v}</div>
                       <div style={{fontSize:10,color:'#9ca3af',textTransform:'uppercase',marginTop:3}}>{l}</div>
                     </div>
                   ))}
                 </div>
-                <div style={{fontSize:12,fontWeight:700,color:'#374151',marginBottom:8,textTransform:'uppercase',letterSpacing:.3}}>Últimas 5 ventas</div>
+                <div style={{fontSize:12,fontWeight:700,color:'#374151',marginBottom:8,textTransform:'uppercase',letterSpacing:.3}}>Últimas 5 ventas{mesSel ? ` · ${nombreMesLargo(mesSel)}` : ''}</div>
                 {ult5.length === 0
                   ? <div style={{textAlign:'center',padding:20,color:'#9ca3af'}}>Sin ventas.</div>
                   : <div style={{display:'flex',flexDirection:'column',gap:6}}>
