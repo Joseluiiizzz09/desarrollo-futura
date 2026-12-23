@@ -204,7 +204,7 @@ const ACCESOS_MODS = [
   { nombre:'Validación',       desc:'Control y revisión de ventas',  icon:'shield',    path:'/validacion',      color:'#059669', cargo:'validacion' },
   { nombre:'Grabaciones',      desc:'Auditoría de llamadas',         icon:'mic',       path:'/grabaciones',     color:'#0f766e', cargo:'grabaciones' },
   { nombre:'Seguimiento',      desc:'Seguimiento postventa',         icon:'activity',  path:'/seguimiento',     color:'#0284c7', cargo:'seguimiento' },
-  { nombre:'Supervisor',       desc:'Gestión de equipos y salas',    icon:'briefcase', path:'/supervisor',      color:'#7c3aed', cargo:'supervisor' },
+  { nombre:'Supervisor Redes', desc:'Gestión de equipos y salas',    icon:'briefcase', path:'/supervisor',      color:'#7c3aed', cargo:'supervisor' },
   { nombre:'Supervisor Campo', desc:'Equipos de asesores de campo',  icon:'briefcase', path:'/sup-campo',       color:'#0891b2', cargo:'supcampo' },
   { nombre:'Dashboard CRM',    desc:'Panel individual del asesor',   icon:'chart',     path:'/dashboard',       color:'#2563eb', cargo:'asesor' },
   { nombre:'Campo',            desc:'Panel individual de campo',    icon:'chart',     path:'/campo',           color:'#0891b2', cargo:'campo' },
