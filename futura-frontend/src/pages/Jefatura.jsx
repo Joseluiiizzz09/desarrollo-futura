@@ -206,7 +206,7 @@ const ACCESOS_MODS = [
   { nombre:'Seguimiento',      desc:'Seguimiento postventa',         icon:'activity',  path:'/seguimiento',     color:'#0284c7', cargo:'seguimiento' },
   { nombre:'Supervisor Redes', desc:'Gestión de equipos y salas',    icon:'briefcase', path:'/supervisor',      color:'#7c3aed', cargo:'supervisor' },
   { nombre:'Supervisor Campo', desc:'Equipos de asesores de campo',  icon:'briefcase', path:'/sup-campo',       color:'#0891b2', cargo:'supcampo' },
-  { nombre:'Dashboard CRM',    desc:'Panel individual del asesor',   icon:'chart',     path:'/dashboard',       color:'#2563eb', cargo:'asesor' },
+  { nombre:'Asesor Redes',    desc:'Panel individual del asesor',   icon:'chart',     path:'/dashboard',       color:'#2563eb', cargo:'asesor' },
   { nombre:'Campo',            desc:'Panel individual de campo',    icon:'chart',     path:'/campo',           color:'#0891b2', cargo:'campo' },
   { nombre:'Gestión Usuarios', desc:'Administración de accesos',     icon:'users',     path:'/usuarios',        color:'#be185d', cargo:'usuarios' },
   { nombre:'Programación',     desc:'Agenda de instalaciones',       icon:'calendar',  path:'/programacion',    color:'#c2410c', cargo:'programacion' },
