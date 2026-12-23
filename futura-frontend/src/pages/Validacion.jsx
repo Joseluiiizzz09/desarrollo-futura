@@ -84,6 +84,12 @@ function esVentaBiometria(v) {
     || /^biometria/.test(String(v?.estadoVal || ''))
 }
 
+// Full Claro: 'Si' / 'No' ('' si no se marcó)
+function fullClaroVenta(v) {
+  const f = String(v?.full_claro || '').trim().toLowerCase()
+  return /^s[ií]$/.test(f) ? 'Si' : f === 'no' ? 'No' : ''
+}
+
 function formatF(f) { if(!f)return'—'; const d=(f.split('T')[0]||f); const p=d.split('-'); return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:f }
 
 function estadoObj(id) { return ESTADOS_TODOS.find(e=>e.id===(id||'').toLowerCase()) || { id:'venta', label:'VENTA', cls:'be-venta' } }
@@ -254,6 +260,7 @@ export default function Validacion() {
   const [modalEst,      setModalEst]      = useState({ open:false, id:null })
   const [tipSel,        setTipSel]        = useState('')
   const [canalSel,      setCanalSel]      = useState('')
+  const [fullSel,       setFullSel]       = useState('')
   const [fechaAgendaSel, setFechaAgendaSel] = useState('')
   const [nuevaObsModal, setNuevaObsModal] = useState('')
   const [guardandoTipificacion, setGuardandoTipificacion] = useState(false)
@@ -349,6 +356,7 @@ export default function Validacion() {
     setModalEst({ open:true, id })
     setTipSel(v.estadoVal !== 'venta' ? v.estadoVal : '')
     setCanalSel(v.canal || '')
+    setFullSel(fullClaroVenta(v))
     setFechaAgendaSel(v.agenda_grab_at ? String(v.agenda_grab_at).replace(' ', 'T').slice(0, 16) : '')
     setNuevaObsModal('')
   }
@@ -367,17 +375,25 @@ export default function Validacion() {
     const v = ventas.find(x => x.id === modalEst.id)
     if (!v) return
 
-    if (!tipSel && !nuevaObsModal.trim()) {
+    // Si solo cambió ¿Full Claro?, no se vuelve a tipificar la venta: así no se
+    // mueve el estado de una que ya avanzó (Programación, Seguimiento…)
+    const cambioFull = Boolean(fullSel) && fullSel !== fullClaroVenta(v)
+    const agendaAntes = v.agenda_grab_at ? String(v.agenda_grab_at).replace(' ', 'T').slice(0, 16) : ''
+    const soloFull = cambioFull && !nuevaObsModal.trim() && canalSel === (v.canal || '')
+      && tipSel === (v.estadoVal !== 'venta' ? v.estadoVal : '')
+      && (tipSel !== 'agendado' || fechaAgendaSel === agendaAntes)
+
+    if (!tipSel && !nuevaObsModal.trim() && !cambioFull) {
       mostrarToast('Selecciona una tipificación o escribe una observación')
       return
     }
 
-    if (tipSel === 'agendado' && !fechaAgendaSel) {
+    if (!soloFull && tipSel === 'agendado' && !fechaAgendaSel) {
       mostrarToast('Indica la fecha y hora en que se grabará el audio')
       return
     }
 
-    if (['venta', 'validado', 'agendado', 'biometria', 'biometria_aislada'].includes(tipSel) && !canalSel && !v.canal) {
+    if (!soloFull && ['venta', 'validado', 'agendado', 'biometria', 'biometria_aislada'].includes(tipSel) && !canalSel && !v.canal) {
       mostrarToast('Selecciona el canal (KELS) antes de guardar')
       return
     }
@@ -389,11 +405,12 @@ export default function Validacion() {
         method: 'PATCH',
         headers: ncHeaders(),
         body: JSON.stringify({
-          tipificacion: tipSel || null,
+          tipificacion: soloFull ? null : tipSel || null,
           observacion: nuevaObsModal.trim() || null,
           estadoAnteriorEsperado: v.estado,
           canal: canalSel || null,
           fechaAgenda: tipSel === 'agendado' ? fechaAgendaSel : null,
+          fullClaro: cambioFull ? fullSel : null,
         }),
       })
 
@@ -569,6 +586,7 @@ export default function Validacion() {
                   <th className="th-estado">ESTADO VENTA</th>
                   <th>CANAL</th>
                   <th>BIOMETRÍA</th>
+                  <th className="th-full">FULL CLARO</th>
                   <th>PREDIO</th>
                   <th className="th-fecha">FECHA INGRESO</th>
                   <th className="th-nombre">NOMBRE Y APELLIDOS</th>
@@ -585,7 +603,6 @@ export default function Validacion() {
                   <th className="th-tec">TECNOLOGÍA</th>
                   <th className="th-paquete">PAQUETE</th>
                   <th className="th-paquete">TIPO DE OFERTA</th>
-                  <th className="th-full">FULL CLARO</th>
                   <th className="th-num">DECOS</th>
                   <th className="th-num">MESH</th>
                   <th className="th-plano">PLANO</th>
@@ -633,6 +650,14 @@ export default function Validacion() {
                               : <span style={{display:'inline-block',padding:'2px 10px',borderRadius:999,fontSize:10,fontWeight:800,background:'#f3f4f6',color:'#6b7280',border:'1px solid #e5e7eb'}}>NO</span>}
                           </td>
                           <td style={{textAlign:'center'}}>
+                            {fullClaroVenta(v)
+                              ? <span style={{display:'inline-block',padding:'2px 10px',borderRadius:999,fontSize:10,fontWeight:800,
+                                  ...(fullClaroVenta(v) === 'Si'
+                                    ? {background:'#dcfce7',color:'#166534',border:'1px solid #86efac'}
+                                    : {background:'#f3f4f6',color:'#6b7280',border:'1px solid #e5e7eb'})}}>{fullClaroVenta(v) === 'Si' ? 'SÍ' : 'NO'}</span>
+                              : v.full_claro || <span style={{color:'#9ca3af'}}>—</span>}
+                          </td>
+                          <td style={{textAlign:'center'}}>
                             {predioVenta(v)
                               ? <span style={{display:'inline-block',padding:'2px 10px',borderRadius:999,fontSize:10,fontWeight:800,whiteSpace:'nowrap',
                                   ...(predioVenta(v) === 'VERTICAL'
@@ -663,7 +688,6 @@ export default function Validacion() {
                           <td>{v.tecnologia||'—'}</td>
                           <td className="td-wrap" style={{fontSize:10}}>{v.paquete||'—'}</td>
                           <td className="td-wrap" style={{fontSize:10}}>{v.tipo_oferta||'—'}</td>
-                          <td style={{textAlign:'center'}}>{v.full_claro||'—'}</td>
                           <td style={{textAlign:'center'}}>{v.cant_decos??'—'}</td>
                           <td style={{textAlign:'center'}}>{v.cant_mesh??'—'}</td>
                           <td>{v.plano||'—'}</td>
@@ -775,6 +799,25 @@ export default function Validacion() {
                       style={{padding:'8px 14px',borderRadius:8,fontSize:12,fontWeight:700,fontFamily:'inherit',cursor:'pointer',transition:'all .15s'}}
                     >
                       {btn.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* ¿Full Claro? viene marcado con lo que cargó el vendedor */}
+              <div style={{marginBottom:16}}>
+                <div id="val-full-claro" style={{fontSize:11,fontWeight:700,color:'#6b7280',textTransform:'uppercase',letterSpacing:.3,marginBottom:8}}>¿Full Claro?</div>
+                <div role="group" aria-labelledby="val-full-claro" style={{display:'flex',gap:8}}>
+                  {[['Si', 'SÍ', 'be-validado'], ['No', 'NO', 'be-validado']].map(([id, label, cls]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={fullSel === id}
+                      className={`tip-val-btn ${cls}${fullSel===id?' activo':''}`}
+                      onClick={()=>setFullSel(id)}
+                      style={{padding:'8px 22px',borderRadius:8,fontSize:12,fontWeight:700,fontFamily:'inherit',cursor:'pointer',transition:'all .15s'}}
+                    >
+                      {label}
                     </button>
                   ))}
                 </div>

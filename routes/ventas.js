@@ -1479,7 +1479,7 @@ router.get('/:id/historial-validacion', auth(['validacion','jefatura']), async (
     const [data] = await db.query(`
       SELECT descripcion, usuario_nombre, created_at
         FROM venta_historial
-       WHERE venta_id = ? AND tipo = 'CAMBIO_VALIDACION' AND campo = 'obs_validacion'
+       WHERE venta_id = ? AND tipo = 'CAMBIO_VALIDACION' AND campo IN ('obs_validacion', 'full_claro')
        ORDER BY id`, [ventaId]);
     res.json({ ok: true, data });
   } catch (e) {
@@ -2041,14 +2041,17 @@ router.patch('/:id/tipificar-validacion', auth(['validacion','jefatura']), async
   if (!Number.isInteger(ventaId) || ventaId <= 0)
     return res.status(400).json({ ok: false, mensaje: 'ID de venta no válido.' });
 
-  const { tipificacion, observacion, estadoAnteriorEsperado, canal, fechaAgenda } = req.body;
+  const { tipificacion, observacion, estadoAnteriorEsperado, canal, fechaAgenda, fullClaro } = req.body;
   const obsTexto = String(observacion || '').trim();
   const CANALES_VALIDOS = ['NETCONTACT', 'KELS'];
   const canalNorm = canal ? String(canal).trim().toUpperCase() : null;
 
   if (tipificacion && !TIPS_VALIDACION.includes(tipificacion))
     return res.status(400).json({ ok: false, mensaje: 'Tipificación inválida.' });
-  if (!tipificacion && !obsTexto)
+  // ¿Full Claro? lo confirma Validación (mismo dato que cargó el vendedor)
+  if (fullClaro && !['Si', 'No'].includes(fullClaro))
+    return res.status(400).json({ ok: false, mensaje: 'Full Claro debe ser Sí o No.' });
+  if (!tipificacion && !obsTexto && !fullClaro)
     return res.status(400).json({ ok: false, mensaje: 'Selecciona una tipificación o escribe una observación.' });
   if (canalNorm && !CANALES_VALIDOS.includes(canalNorm))
     return res.status(400).json({ ok: false, mensaje: 'Canal inválido.' });
@@ -2064,7 +2067,7 @@ router.patch('/:id/tipificar-validacion', auth(['validacion','jefatura']), async
     await conn.beginTransaction();
 
     const [rows] = await conn.query(
-      `SELECT id, estado, obs_validacion, canal, estado_grab, tipo_grabacion, biometria, biometria_tipo FROM ventas WHERE id = ? FOR UPDATE`,
+      `SELECT id, estado, obs_validacion, canal, estado_grab, tipo_grabacion, biometria, biometria_tipo, full_claro FROM ventas WHERE id = ? FOR UPDATE`,
       [ventaId]
     );
     if (!rows.length) {
@@ -2178,6 +2181,18 @@ router.patch('/:id/tipificar-validacion', auth(['validacion','jefatura']), async
     const actor = await obtenerActor(conn, req.user.id);
     if (!actor) throw new Error('No se encontró el actor autenticado.');
 
+    if (fullClaro && fullClaro !== venta.full_claro) {
+      await conn.query('UPDATE ventas SET full_claro = ? WHERE id = ?', [fullClaro, ventaId]);
+      const texto = x => (x === 'Si' ? 'SÍ' : String(x || 'sin marcar').toUpperCase());
+      await registrarHistorial(conn, ventaId, actor, {
+        tipo:          'CAMBIO_VALIDACION',
+        campo:         'full_claro',
+        etiqueta:      'Full Claro',
+        valorAnterior: venta.full_claro,
+        valorNuevo:    fullClaro,
+        descripcion:   `Full Claro ${texto(fullClaro)} (antes ${texto(venta.full_claro)})`,
+      });
+    }
     if (nuevoEstado) {
       await registrarHistorial(conn, ventaId, actor, {
         tipo:          'CAMBIO_VALIDACION',
@@ -2188,7 +2203,7 @@ router.patch('/:id/tipificar-validacion', auth(['validacion','jefatura']), async
         descripcion:   obsTexto || null,
       });
     }
-    await registrarHistorial(conn, ventaId, actor, {
+    if (tipificacion || obsTexto) await registrarHistorial(conn, ventaId, actor, {
       tipo:          'CAMBIO_VALIDACION',
       campo:         'obs_validacion',
       etiqueta:      'Tipificación de Validación',
