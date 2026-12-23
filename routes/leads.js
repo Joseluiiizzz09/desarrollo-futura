@@ -2530,4 +2530,72 @@ router.delete('/marketing-gastos/:id', auth(['jefatura', 'marketing']), async (r
   }
 });
 
+// Leads tipificados alguna vez como EDIFICIO NO LIBERADO, menos los que terminaron
+// en VENTA CERRADA o INSTALADO. Los pide el área Gestión Vertical de Grupo Futura
+// (GET /api/interno/gf/gestion-vertical).
+// Venta más reciente de cada teléfono, con las fechas que necesita
+// tipificacionInternaVenta() para dar su estado real.
+async function ventasRecientesPorTelefono(telefonos) {
+  const mapa = new Map();
+  const phones = [...new Set(telefonos.map(t => String(t || '').trim()).filter(Boolean))];
+  if (!phones.length) return mapa;
+  const placeholders = phones.map(() => '?').join(',');
+  const [ventas] = await db.query(
+    `SELECT v.id, v.telefono1, v.estado, v.estado_grab, v.motivo_seguimiento, v.created_at AS venta_created_at
+       FROM ventas v
+      WHERE v.telefono1 IN (${placeholders})
+        AND v.id = (SELECT MAX(v2.id) FROM ventas v2 WHERE v2.telefono1 = v.telefono1)`,
+    phones
+  );
+  if (ventas.length) {
+    const ventaIds = ventas.map(v => v.id);
+    const idsSql = ventaIds.map(() => '?').join(',');
+    const [eventos] = await db.query(
+      `SELECT venta_id,
+              SUBSTRING_INDEX(GROUP_CONCAT(CASE WHEN campo='estado' AND tipo='CAMBIO_VALIDACION' THEN valor_nuevo END ORDER BY id DESC SEPARATOR '|||'), '|||', 1) AS estado_validacion,
+              MAX(CASE WHEN campo='estado' AND tipo='CAMBIO_VALIDACION' THEN created_at END) AS fecha_validacion,
+              MAX(CASE WHEN campo='estado_grab' THEN created_at END) AS fecha_grabacion,
+              MAX(CASE WHEN modulo='Seguimiento' AND campo IN ('estado','motivo_seguimiento','tramo_seguimiento') THEN created_at END) AS fecha_seguimiento
+         FROM venta_historial
+        WHERE venta_id IN (${idsSql}) GROUP BY venta_id`,
+      ventaIds
+    );
+    const eventosMap = new Map(eventos.map(e => [Number(e.venta_id), e]));
+    for (const venta of ventas) Object.assign(venta, eventosMap.get(Number(venta.id)) || {});
+  }
+  for (const vv of ventas) mapa.set((vv.telefono1 || '').trim(), vv);
+  return mapa;
+}
+
+async function listarGestionVertical() {
+  const TIPIF = 'EDIFICIO NO LIBERADO';
+  const [rows] = await db.query(`
+    SELECT id,n1,n2,usuario_whatsapp,campana,distrito,direccion,coordenadas,asesor_nombre,tipif_vend,tipif_hora,
+           obs_asesor,obs_back,historial,DATE_FORMAT(fecha,'%Y-%m-%d') AS fecha
+    FROM leads WHERE tipif_vend=? OR historial LIKE ?`, [TIPIF, `%${TIPIF}%`]);
+  const ventas = await ventasRecientesPorTelefono(rows.map(l => l.n1));
+  const data = [];
+  for (const { historial, tipif_vend, tipif_hora, ...lead } of rows) {
+    const actual = tipificacionInternaVenta(ventas.get(String(lead.n1 || '').trim()))?.tipificacion
+      || String(tipif_vend || '').trim().toUpperCase();
+    if (['VENTA CERRADA', 'INSTALADO'].includes(actual)) continue;
+    let eventos = [];
+    try { eventos = JSON.parse(historial || '[]'); } catch { eventos = []; }
+    if (!Array.isArray(eventos)) eventos = [];
+    const evento = eventos.filter(h => h?.tipo === 'TIPIF_VEND' && String(h.tipif || '').trim().toUpperCase() === TIPIF).pop();
+    // Sin evento propio (registros antiguos) queda la asignación que lo reemplazó.
+    const previo = evento ? null : eventos.filter(h => String(h?.tipifVendAntes || '').trim().toUpperCase() === TIPIF).pop();
+    if (!evento && !previo && String(tipif_vend || '').trim().toUpperCase() !== TIPIF) continue;
+    data.push({
+      ...lead,
+      tipificado_por:   evento?.asesor || previo?.asesorAnterior || lead.asesor_nombre || '',
+      tipificado_fecha: evento?.fecha || previo?.fecha || lead.fecha,
+      tipificado_hora:  evento?.hora || previo?.hora || tipif_hora || '',
+    });
+  }
+  data.sort((a, b) => `${b.tipificado_fecha} ${b.tipificado_hora}`.localeCompare(`${a.tipificado_fecha} ${a.tipificado_hora}`));
+  return data;
+}
+
 module.exports = router;
+module.exports.listarGestionVertical = listarGestionVertical;

@@ -13,6 +13,7 @@ const fs      = require('fs');
 const multer  = require('multer');
 const db      = require('../database');
 const verificarClaveInternaGrupoFutura = require('../middleware/verificarClaveInternaGrupoFutura');
+const { listarGestionVertical } = require('./leads');
 
 router.use(verificarClaveInternaGrupoFutura);
 
@@ -213,6 +214,16 @@ router.patch('/venta/:id/asesor', async (req, res) => {
     res.status(500).json({ ok: false, mensaje: 'Error al reasignar la venta' });
   } finally {
     conn.release();
+  }
+});
+
+// GET /api/interno/gf/gestion-vertical — leads CLARO de EDIFICIO NO LIBERADO (solo lectura)
+router.get('/gestion-vertical', async (_req, res) => {
+  try {
+    res.json({ ok: true, data: await listarGestionVertical() });
+  } catch (e) {
+    console.error('[interno/gf/gestion-vertical]', e.message || e);
+    res.status(500).json({ ok: false, mensaje: 'Error al obtener los leads' });
   }
 });
 
